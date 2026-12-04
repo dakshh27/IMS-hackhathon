@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Candidate Portal — InterviewFlow</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">IF</div>
+        <div class="brand-text">
+          <strong>InterviewFlow</strong>
+          <span>Candidate Portal</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-section="schedule">My Interviews</button>
+        <button class="nav-item" data-section="links">Booking Invitations</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="avatar" id="sidebar-user-avatar">IF</div>
+          <div class="user-meta">
+            <div class="name" id="sidebar-user-name">Loading...</div>
+            <div class="role-pill" id="sidebar-user-role">Candidate</div>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="logout-btn" style="width:100%;">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn">&#9776;</button>
+          <div>
+            <h1 class="page-title">My Interview Portal</h1>
+            <p class="page-subtitle" id="cand-header-sub">Track your interviews, download calendar invites, or manage bookings</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="tz-badge">Asia/Kolkata (IST)</span>
+          <a href="/inbox" class="btn btn-secondary btn-sm">My Email Inbox</a>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="kpi-grid" id="cand-kpis"></div>
+
+        <section class="section-panel active" id="section-schedule">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Scheduled &amp; Past Interviews</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Role &amp; Type</th>
+                    <th>Interviewer(s)</th>
+                    <th>Date &amp; Time (IST)</th>
+                    <th>Status</th>
+                    <th>Meeting Link</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="cand-interviews-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-panel" id="section-links">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Your Personal Self-Service Booking Links</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Interview Type</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Expires (IST)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="cand-links-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/candidate.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: interviewflow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-interviewflow_db}
+      MYSQL_USER: ${MYSQL_USER:-interviewflow}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-interviewflow_pass}
+      TZ: Asia/Kolkata
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: interviewflow-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: interviewflow-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: InterviewFlow
+      BASE_URL: http://localhost:8000
+      TIMEZONE: Asia/Kolkata
+      SECRET_KEY: ${SECRET_KEY:-interviewflow-hackathon-super-secret-jwt-key-2026}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-interviewflow}:${MYSQL_PASSWORD:-interviewflow_pass}@mysql:3306/${MYSQL_DATABASE:-interviewflow_db}?charset=utf8mb4
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM_EMAIL: noreply@interviewflow.dev
+      SMTP_FROM_NAME: InterviewFlow Scheduling
+      MAILPIT_API_URL: http://mailpit:8025
+      EMAIL_DRY_RUN: "false"
+      ENABLE_SCHEDULER: "true"
+      AUTO_SEED_SAMPLE_DATA: "true"
+      FRONTEND_DIR: /app/frontend
+
+volumes:
+  mysql_data:

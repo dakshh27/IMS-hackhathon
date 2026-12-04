@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schedule Your Interview — InterviewFlow</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <style>
+    .book-shell {
+      min-height: 100vh;
+      background: radial-gradient(circle at top right, #eef2ff 0%, #f8fafc 45%);
+      padding: 28px 16px 60px;
+    }
+    .book-container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .book-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .book-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .date-pill-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .date-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .date-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    @media (max-width: 820px) {
+      .book-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="book-shell">
+    <div class="book-container">
+      <div class="book-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="brand-logo">IF</div>
+          <div>
+            <strong style="font-size:17px;">InterviewFlow</strong>
+            <div style="font-size:12px;color:var(--text-muted);">Candidate Self-Service Scheduling</div>
+          </div>
+        </div>
+        <div class="tz-badge">Timezone: Asia/Kolkata (IST)</div>
+      </div>
+
+      <div id="booking-loading" class="card" style="text-align:center;padding:40px;">
+        <div class="loading-spinner"></div>
+        <p style="margin-top:10px;color:var(--text-muted);">Loading your personalized interview invitation...</p>
+      </div>
+
+      <div id="booking-error-card" class="card" style="display:none;">
+        <div class="alert alert-danger" id="booking-error-msg"></div>
+        <a href="/login" class="btn btn-secondary">Go to Candidate Login</a>
+      </div>
+
+      <div id="booking-main" class="book-grid" style="display:none;">
+        <!-- Left summary card -->
+        <div class="card">
+          <span class="badge badge-purple" id="ctx-type" style="margin-bottom:10px;">Technical</span>
+          <h2 style="margin:0 0 4px;font-size:19px;" id="ctx-role">Role Title</h2>
+          <p style="margin:0 0 16px;color:var(--text-muted);font-size:13px;" id="ctx-dept">Department</p>
+
+          <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:10px;font-size:13px;">
+            <div>
+              <div style="color:var(--text-muted);font-size:11px;font-weight:700;text-transform:uppercase;">Candidate</div>
+              <strong id="ctx-candidate">—</strong>
+              <div style="color:var(--text-muted);font-size:12px;" id="ctx-email">—</div>
+            </div>
+            <div>
+              <div style="color:var(--text-muted);font-size:11px;font-weight:700;text-transform:uppercase;">Interviewer</div>
+              <strong id="ctx-interviewer">—</strong>
+              <div style="color:var(--text-muted);font-size:12px;" id="ctx-interviewer-title">—</div>
+              <div style="color:var(--accent);font-size:12px;margin-top:2px;" id="ctx-panel"></div>
+            </div>
+            <div>
+              <div style="color:var(--text-muted);font-size:11px;font-weight:700;text-transform:uppercase;">Duration</div>
+              <strong id="ctx-duration">45 minutes</strong>
+            </div>
+            <div>
+              <div style="color:var(--text-muted);font-size:11px;font-weight:700;text-transform:uppercase;">Link Expires</div>
+              <span id="ctx-expires">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right booking / confirmation card -->
+        <div class="card" id="booking-slot-panel">
+          <div class="card-header">
+            <h3 class="card-title">Select an Available Date &amp; Time (IST)</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="refresh-slots-btn">Refresh Slots</button>
+          </div>
+          <div id="slot-conflict-alert" class="alert alert-danger" style="display:none;"></div>
+          <div id="date-pills" class="date-pill-list"></div>
+          <div id="slots-container" class="slot-grid"></div>
+
+          <div class="form-group" style="margin-top:18px;">
+            <label for="booking-notes">Optional Notes for Your Interviewer</label>
+            <textarea id="booking-notes" rows="2" placeholder="Share any scheduling preferences or portfolio links..."></textarea>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;">
+            <button type="button" class="btn btn-primary" id="confirm-booking-btn" disabled>
+              Confirm Interview Slot
+            </button>
+          </div>
+        </div>
+
+        <!-- Confirmation / Self-service Reschedule & Cancel View -->
+        <div class="card" id="booking-confirmed-panel" style="display:none;">
+          <div class="alert alert-success" id="confirmed-banner">
+            <strong>Your interview is confirmed!</strong> A calendar invitation (.ics) has been sent to your email.
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0;">
+            <div style="background:var(--bg-page);padding:12px;border-radius:8px;border:1px solid var(--border);">
+              <div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Status</div>
+              <div id="conf-status" style="margin-top:4px;"></div>
+            </div>
+            <div style="background:var(--bg-page);padding:12px;border-radius:8px;border:1px solid var(--border);">
+              <div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Date &amp; Time (IST)</div>
+              <strong id="conf-time" style="display:block;margin-top:4px;">—</strong>
+            </div>
+            <div style="background:var(--bg-page);padding:12px;border-radius:8px;border:1px solid var(--border);">
+              <div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Meeting Link</div>
+              <a id="conf-link" href="#" target="_blank" style="display:block;margin-top:4px;word-break:break-all;">—</a>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;" id="conf-actions">
+            <a class="btn btn-primary" id="download-ics-btn" href="#">Download .ics Calendar Invite</a>
+            <a class="btn btn-secondary" href="/candidate">Open Candidate Portal</a>
+            <button type="button" class="btn btn-secondary" id="open-reschedule-btn">Reschedule Interview</button>
+            <button type="button" class="btn btn-danger" id="open-cancel-btn">Cancel Interview</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reschedule Modal -->
+  <div class="modal-backdrop" id="reschedule-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Reschedule Interview</h3>
+        <button class="modal-close" onclick="closeModal('reschedule-modal')">&times;</button>
+      </div>
+      <div id="reschedule-date-pills" class="date-pill-list"></div>
+      <div id="reschedule-slots" class="slot-grid" style="max-height:260px;overflow-y:auto;"></div>
+      <div class="form-group" style="margin-top:14px;">
+        <label for="reschedule-reason">Reason for Rescheduling</label>
+        <input id="reschedule-reason" type="text" placeholder="e.g., Conflict with another commitment" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn btn-secondary" onclick="closeModal('reschedule-modal')">Close</button>
+        <button class="btn btn-primary" id="submit-reschedule-btn" disabled>Confirm New Time</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancel Modal -->
+  <div class="modal-backdrop" id="cancel-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Cancel Interview</h3>
+        <button class="modal-close" onclick="closeModal('cancel-modal')">&times;</button>
+      </div>
+      <p style="color:var(--text-secondary);">Are you sure you want to cancel this scheduled interview? A calendar cancellation update will be sent to all participants.</p>
+      <div class="form-group">
+        <label for="cancel-reason">Cancellation Reason</label>
+        <textarea id="cancel-reason" rows="2" placeholder="Optional reason..."></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn btn-secondary" onclick="closeModal('cancel-modal')">Keep Interview</button>
+        <button class="btn btn-danger" id="submit-cancel-btn">Confirm Cancellation</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/book.js"></script>
+</body>
+</html>

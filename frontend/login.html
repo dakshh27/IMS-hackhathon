@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — InterviewFlow</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .login-shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at top left, #eef2ff 0%, #f8fafc 55%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 920px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      overflow: hidden;
+    }
+    .login-pane {
+      padding: 36px;
+    }
+    .demo-pane {
+      padding: 36px;
+      background: #f8fafc;
+      border-left: 1px solid var(--border);
+    }
+    .demo-btn {
+      width: 100%;
+      text-align: left;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .demo-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    @media (max-width: 780px) {
+      .login-card { grid-template-columns: 1fr; }
+      .demo-pane { border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="login-pane">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
+          <div class="brand-logo">IF</div>
+          <div>
+            <strong style="font-size:18px;">InterviewFlow</strong>
+            <div style="font-size:12px;color:var(--text-muted);">Role-Based Scheduling Platform</div>
+          </div>
+        </div>
+
+        <h1 style="margin:0 0 6px;font-size:22px;">Welcome back</h1>
+        <p style="margin:0 0 22px;color:var(--text-muted);font-size:13px;">
+          Sign in to open your role-specific dashboard (IST / Asia-Kolkata).
+        </p>
+
+        <div id="file-mode-banner" class="alert alert-info" style="display:none;">
+          Opened from folder (<code>file://</code>).
+          <a href="http://localhost:8000/login" style="font-weight:700;">Open Live App at http://localhost:8000/login &rarr;</a>
+        </div>
+        <div id="login-error" class="alert alert-danger" style="display:none;"></div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label for="email">Work or Candidate Email</label>
+            <input id="email" type="email" required placeholder="you@interviewflow.local" />
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input id="password" type="password" required placeholder="••••••••" />
+          </div>
+          <button type="submit" id="login-submit" class="btn btn-primary" style="width:100%;padding:11px;margin-top:6px;">
+            Sign In
+          </button>
+        </form>
+
+        <div style="margin-top:18px;font-size:12px;color:var(--text-muted);text-align:center;">
+          <a href="index.html" id="back-home-link">&larr; Back to Home</a> &nbsp;&bull;&nbsp; <a href="/docs" id="swagger-link">Swagger API Docs</a>
+        </div>
+      </div>
+
+      <div class="demo-pane">
+        <h2 style="margin:0 0 6px;font-size:16px;">Demo Accounts (One-Click Fill)</h2>
+        <p style="margin:0 0 16px;font-size:12px;color:var(--text-muted);">
+          Select any persona below to sign in with realistic sample data.
+        </p>
+
+        <button type="button" class="demo-btn" data-email="ananya.sharma@interviewflow.dev" data-pass="Recruiter123!">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Recruiter / Admin</strong>
+            <span class="badge badge-scheduled">Recruiter</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">ananya.sharma@interviewflow.dev • Full pipeline, candidates &amp; exports</div>
+        </button>
+
+        <button type="button" class="demo-btn" data-email="arjun.nair@interviewflow.dev" data-pass="Interviewer123!">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Interviewer (Lead)</strong>
+            <span class="badge badge-purple">Interviewer</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">arjun.nair@interviewflow.dev • Availability slots &amp; feedback</div>
+        </button>
+
+        <button type="button" class="demo-btn" data-email="devansh.joshi@interviewflow.dev" data-pass="Interviewer123!">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Interviewer (Peer Lock Demo)</strong>
+            <span class="badge badge-rescheduled">Interviewer</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">devansh.joshi@interviewflow.dev • Pending panel feedback (locked!)</div>
+        </button>
+
+        <button type="button" class="demo-btn" data-email="aarav.patel@candidates.interviewflow.dev" data-pass="Candidate123!">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Candidate Portal</strong>
+            <span class="badge badge-completed">Candidate</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">aarav.patel@candidates.interviewflow.dev • View schedule, reschedule &amp; .ics</div>
+        </button>
+
+        <button type="button" class="demo-btn" data-email="vikram.kapoor@interviewflow.dev" data-pass="Manager123!">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Hiring Manager</strong>
+            <span class="badge badge-hold">Hiring Manager</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">vikram.kapoor@interviewflow.dev • Candidate comparison &amp; evaluations</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const APP_ORIGIN = window.location.protocol === "file:" ? "http://localhost:8000" : "";
+    if (window.location.protocol === "file:") {
+      document.getElementById("file-mode-banner").style.display = "block";
+      document.getElementById("swagger-link").href = APP_ORIGIN + "/docs";
+    }
+    const ROLE_ROUTES = {
+      recruiter: APP_ORIGIN + "/recruiter",
+      interviewer: APP_ORIGIN + "/interviewer",
+      candidate: APP_ORIGIN + "/candidate",
+      hiring_manager: APP_ORIGIN + "/hiring-manager",
+    };
+
+    async function performLogin(email, password) {
+      const errBox = document.getElementById("login-error");
+      const btn = document.getElementById("login-submit");
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const res = await apiFetch("/api/auth/login", {
+          method: "POST",
+          skipAuth: true,
+          skipAuthRedirect: true,
+          body: JSON.stringify({ email, password }),
+        });
+        setSession(res.access_token, res.user);
+        window.location.href = ROLE_ROUTES[res.user.role] || "/";
+      } catch (err) {
+        errBox.textContent = err.message || "Login failed";
+        errBox.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
+    }
+
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      performLogin(
+        document.getElementById("email").value.trim(),
+        document.getElementById("password").value
+      );
+    });
+
+    document.querySelectorAll(".demo-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const email = b.getAttribute("data-email");
+        const pass = b.getAttribute("data-pass");
+        document.getElementById("email").value = email;
+        document.getElementById("password").value = pass;
+        performLogin(email, pass);
+      });
+    });
+  </script>
+</body>
+</html>

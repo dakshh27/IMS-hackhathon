@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InterviewFlow — Interview Scheduling &amp; Feedback Platform</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .hero-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at top right, #eef2ff 0%, #f8fafc 45%, #ffffff 100%);
+    }
+    .hero-nav {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hero-main {
+      max-width: 1200px;
+      width: 100%;
+      margin: auto;
+      padding: 36px 24px 64px;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      margin-bottom: 16px;
+    }
+    .hero-title {
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0 0 16px;
+      max-width: 760px;
+    }
+    .hero-sub {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 640px;
+      margin: 0 0 28px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 40px;
+    }
+    .feature-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .feature-card h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+    .feature-card p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="hero-wrap">
+    <header class="hero-nav">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="brand-logo">IF</div>
+        <div>
+          <strong style="font-size:17px;">InterviewFlow</strong>
+          <div style="font-size:11px;color:var(--text-muted);font-weight:600;">Asia/Kolkata (IST)</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <a href="/docs" data-app-link="/docs" class="btn btn-secondary">API Docs</a>
+        <a href="/login" data-app-link="/login" class="btn btn-primary" id="hero-login-btn">Sign In to Workspace</a>
+      </div>
+    </header>
+
+    <main class="hero-main">
+      <div class="hero-badge">Automated Scheduling • Row-Locked Slots • Independent Feedback</div>
+      <h1 class="hero-title">Streamline Technical Hiring from Availability to Offer</h1>
+      <p class="hero-sub">
+        InterviewFlow automates interviewer slot generation, conflict-free candidate self-service booking,
+        RFC-5545 calendar invitations, 24-hour reminders, and independent structured evaluations.
+      </p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="/login" data-app-link="/login" class="btn btn-primary" style="padding:12px 22px;font-size:14px;">Launch Role Dashboard</a>
+        <a href="/book/demo-book-meera-frontend" data-app-link="/book/demo-book-meera-frontend" class="btn btn-secondary" style="padding:12px 20px;font-size:14px;">Preview Candidate Booking Link</a>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Zero Double-Booking</h3>
+          <p>MySQL 8 transactions with <code>SELECT ... FOR UPDATE</code> row-level locking and unique active-slot constraints prevent race conditions.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Independent Feedback</h3>
+          <p>Interviewers must submit their own 1–5 structured scorecard before backend authorization unlocks peer evaluations.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Calendar &amp; 24h Reminders</h3>
+          <p>Generates valid <code>.ics</code> invites with stable UIDs and sequences, delivered via Mailpit SMTP with APScheduler reminders.</p>
+        </div>
+        <div class="feature-card">
+          <h3>4 Dedicated Dashboards</h3>
+          <p>Tailored workspaces for Recruiters, Interviewers, Candidates, and Hiring Managers with Excel exports and pipeline analytics.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    if (window.location.protocol === "file:") {
+      document.querySelectorAll("a[data-app-link]").forEach((a) => {
+        a.href = "http://localhost:8000" + a.getAttribute("data-app-link");
+      });
+    }
+    const storedUser = getStoredUser();
+    const token = getToken();
+    if (token && storedUser && storedUser.role) {
+      const map = {
+        recruiter: "/recruiter",
+        interviewer: "/interviewer",
+        candidate: "/candidate",
+        hiring_manager: "/hiring-manager",
+      };
+      const btn = document.getElementById("hero-login-btn");
+      if (btn && map[storedUser.role]) {
+        btn.textContent = "Go to My Dashboard";
+        btn.href = map[storedUser.role];
+      }
+    }
+  </script>
+</body>
+</html>

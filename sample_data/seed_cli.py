@@ -1,0 +1,33 @@
+"""CLI utility to seed or reset InterviewFlow sample data."""
+
+import argparse
+import sys
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from app.database import SessionLocal  # noqa: E402
+from app.seed import seed_database  # noqa: E402
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed or reset InterviewFlow sample data")
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Clear all existing rows before reloading sample data",
+    )
+    args = parser.parse_args()
+
+    db = SessionLocal()
+    try:
+        result = seed_database(db, reset=args.reset)
+        print("Sample data operation complete:", result)
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()

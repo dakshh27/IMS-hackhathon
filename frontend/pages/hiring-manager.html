@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hiring Manager Dashboard — InterviewFlow</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">IF</div>
+        <div class="brand-text">
+          <strong>InterviewFlow</strong>
+          <span>Hiring Manager</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-section="comparison">Candidate Comparison</button>
+        <button class="nav-item" data-section="pipeline">Status Board &amp; Pipeline</button>
+        <button class="nav-item" data-section="evaluations">Interview Evaluations</button>
+        <button class="nav-item" data-section="team-load">Panel Workload</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="avatar" id="sidebar-user-avatar">IF</div>
+          <div class="user-meta">
+            <div class="name" id="sidebar-user-name">Loading...</div>
+            <div class="role-pill" id="sidebar-user-role">Hiring Manager</div>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="logout-btn" style="width:100%;">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn">&#9776;</button>
+          <div>
+            <h1 class="page-title">Hiring Decision Console</h1>
+            <p class="page-subtitle">Compare candidate scorecards, review feedback &amp; track pipeline velocity</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="tz-badge">Asia/Kolkata (IST)</span>
+          <button class="btn btn-primary btn-sm" id="hm-export-btn">Export Report (.xlsx)</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="kpi-grid" id="hm-kpis"></div>
+
+        <!-- SECTION: Candidate Comparison -->
+        <section class="section-panel active" id="section-comparison">
+          <div class="grid-2" style="margin-bottom:18px;">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Top Candidate Overall Scores</h3>
+                <select id="hm-role-filter" style="width:200px;"><option value="">All Job Roles</option></select>
+              </div>
+              <div id="hm-score-chart"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Pipeline Status Distribution</h3>
+              </div>
+              <div id="hm-status-chart"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Candidate Comparison Matrix</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Role</th>
+                    <th>Stage</th>
+                    <th>Interviews</th>
+                    <th>Technical</th>
+                    <th>Communication</th>
+                    <th>Problem-Solving</th>
+                    <th>Cultural Fit</th>
+                    <th>Overall</th>
+                    <th>Recommendations</th>
+                  </tr>
+                </thead>
+                <tbody id="hm-comparison-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: Status Board -->
+        <section class="section-panel" id="section-pipeline">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Live Recruitment Status Board</h3>
+              <span style="font-size:12px;color:var(--text-muted);">Completed interviews missing feedback are highlighted</span>
+            </div>
+            <div class="board-grid" id="hm-board"></div>
+          </div>
+        </section>
+
+        <!-- SECTION: Evaluations -->
+        <section class="section-panel" id="section-evaluations">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">All Interview Evaluations</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Role</th>
+                    <th>Interviewers</th>
+                    <th>Date (IST)</th>
+                    <th>Status</th>
+                    <th>Feedback</th>
+                    <th>Review</th>
+                  </tr>
+                </thead>
+                <tbody id="hm-interviews-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: Team Workload -->
+        <section class="section-panel" id="section-team-load">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Interviewer Load &amp; Feedback SLA</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Interviewer</th>
+                    <th>Department</th>
+                    <th>Assigned</th>
+                    <th>Completed</th>
+                    <th>Submitted FB</th>
+                    <th>Pending FB</th>
+                    <th>Open Slots</th>
+                  </tr>
+                </thead>
+                <tbody id="hm-workload-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Feedback Review Modal -->
+  <div class="modal-backdrop" id="hm-fb-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="hm-fb-title">Feedback Details</h3>
+        <button class="modal-close" onclick="closeModal('hm-fb-modal')">&times;</button>
+      </div>
+      <div id="hm-fb-body"></div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/charts.js"></script>
+  <script src="../js/hiring-manager.js"></script>
+</body>
+</html>
