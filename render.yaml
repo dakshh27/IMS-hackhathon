@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: interviewflow
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATABASE_URL
+        value: sqlite:///./interviewflow_live.db
+      - key: EMAIL_DRY_RUN
+        value: "true"
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: AUTO_SEED_SAMPLE_DATA
+        value: "true"
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: SECRET_KEY
+        generateValue: true

@@ -133,10 +133,20 @@ async function apiFetch(path, options = {}) {
     throw new Error("GitHub Pages hosts static UI only. Connect a live FastAPI backend URL above or run locally at http://localhost:8000.");
   }
   const targetUrl = path.startsWith("http") ? path : `${apiBase}${path}`;
-  const res = await fetch(targetUrl, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(targetUrl, {
+      ...options,
+      headers,
+    });
+  } catch (networkErr) {
+    if (apiBase.includes("localhost") || apiBase.includes("127.0.0.1")) {
+      throw new Error(
+        "Cannot reach localhost:8000 from mobile/another device. Deploy the FastAPI backend to an HTTPS URL (e.g. Render) and enter it in the box above."
+      );
+    }
+    throw new Error(`Could not connect to backend (${apiBase || window.location.origin}).`);
+  }
 
   if (res.status === 401 && !options.skipAuthRedirect) {
     clearSession();

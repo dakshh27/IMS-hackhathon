@@ -1,6 +1,7 @@
 """Application configuration using Pydantic Settings."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     APP_HOST: str = "0.0.0.0"
     APP_PORT: int = 8000
-    BASE_URL: str = "http://localhost:8000"
+    BASE_URL: str = os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000"
     TIMEZONE: str = "Asia/Kolkata"
     DEBUG: bool = True
 
