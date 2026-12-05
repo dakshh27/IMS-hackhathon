@@ -137,18 +137,12 @@ def get_interview_feedback_bundle(
     current_user: User,
 ) -> InterviewFeedbackBundleOut:
     """
-    Retrieve feedback for an interview, enforcing Independent Feedback Protection:
-    - Candidates receive 403 Forbidden.
+    Retrieve feedback for an interview, enforcing authorization & Independent Feedback Protection:
+    - Candidates can view feedback ONLY for their own interviews (403 for other candidates).
     - Recruiters and Hiring Managers see all submitted feedback.
     - Interviewers must be participants AND must have submitted their own feedback
       before they can view any peer feedback.
     """
-    if current_user.role == UserRole.CANDIDATE:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Candidates are not authorized to view internal evaluation feedback",
-        )
-
     interview = db.execute(
         select(Interview)
         .options(
@@ -167,6 +161,35 @@ def get_interview_feedback_bundle(
     total_participants = max(len(interview.participants), 1)
     all_feedbacks = sorted(interview.feedbacks, key=lambda f: f.submitted_at_utc)
     submitted_count = len(all_feedbacks)
+
+    if current_user.role == UserRole.CANDIDATE:
+        if (
+            not current_user.candidate_profile
+            or interview.candidate_id != current_user.candidate_profile.id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Candidates can only view feedback for their own interviews",
+            )
+        serialized = [_serialize_feedback(f) for f in all_feedbacks]
+        avg = (
+            round(sum(f.overall_score for f in all_feedbacks) / submitted_count, 2)
+            if submitted_count > 0
+            else None
+        )
+        return InterviewFeedbackBundleOut(
+            interview_id=interview.id,
+            interview_title=interview.title,
+            candidate_name=interview.candidate.full_name if interview.candidate else "",
+            interview_status=interview.status.value,
+            can_view_peer_feedback=True,
+            viewer_has_submitted=True,
+            locked_reason=None,
+            total_participants=total_participants,
+            submitted_count=submitted_count,
+            feedbacks=serialized,
+            aggregate_average=avg,
+        )
 
     if current_user.role == UserRole.INTERVIEWER:
         if not current_user.interviewer_profile or not _is_interviewer_participant(

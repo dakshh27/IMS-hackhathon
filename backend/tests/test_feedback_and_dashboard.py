@@ -37,9 +37,15 @@ def test_independent_feedback_protection_and_submission(client):
     assert arjun_view.json()["can_view_peer_feedback"] is True
     assert len(arjun_view.json()["feedbacks"]) == 1
 
-    # 3. Non-participant interviewer & Candidate are blocked with 403
+    # 3. Non-participant interviewer & unrelated candidate are blocked with 403
     assert client.get(f"/api/interviews/{iv_id}/feedback", headers=kabir_headers).status_code == 403
     assert client.get(f"/api/interviews/{iv_id}/feedback", headers=cand_headers).status_code == 403
+
+    # 3b. The interview's OWN candidate (Siddharth Rao) CAN view their own feedback
+    siddharth_headers = login_as(client, "siddharth.rao@candidates.interviewflow.dev", "Candidate123!")
+    own_fb = client.get(f"/api/interviews/{iv_id}/feedback", headers=siddharth_headers)
+    assert own_fb.status_code == 200
+    assert len(own_fb.json()["feedbacks"]) == 1
 
     # 4. Recruiter and Hiring Manager can view anytime
     assert len(client.get(f"/api/interviews/{iv_id}/feedback", headers=rec_headers).json()["feedbacks"]) == 1

@@ -18,6 +18,7 @@
       </div>
       <nav class="sidebar-nav">
         <button class="nav-item active" data-section="schedule">My Interviews</button>
+        <button class="nav-item" data-section="feedback">My Feedback</button>
         <button class="nav-item" data-section="links">Booking Invitations</button>
       </nav>
       <div class="sidebar-footer">
@@ -73,6 +74,15 @@
           </div>
         </section>
 
+        <section class="section-panel" id="section-feedback">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">My Interview Feedback &amp; Scores</h3>
+            </div>
+            <div id="cand-feedback-list"></div>
+          </div>
+        </section>
+
         <section class="section-panel" id="section-links">
           <div class="card">
             <div class="card-header">
@@ -98,8 +108,19 @@
     </div>
   </div>
 
-  <script src="../js/api.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/candidate.js"></script>
+  <!-- Candidate Feedback Modal -->
+  <div class="modal-backdrop" id="cand-fb-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="cand-fb-title">Interview Feedback</h3>
+        <button class="modal-close" onclick="closeModal('cand-fb-modal')">&times;</button>
+      </div>
+      <div id="cand-fb-body"></div>
+    </div>
+  </div>
+
+  <script src="../js/api.js?v=2"></script>
+  <script src="../js/auth.js?v=2"></script>
+  <script src="../js/candidate.js?v=2"></script>
 </body>
 </html>

@@ -42,6 +42,7 @@ async function loadCandidatePortal() {
             <td><a href="${escapeHtml(iv.meeting_link)}" target="_blank">Join Call</a></td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" onclick="viewMyFeedback(${iv.id})">Feedback (${iv.feedback_count})</button>
                 <button class="btn btn-secondary btn-sm" onclick="downloadCandIcs(${iv.id})">.ics Invite</button>
                 ${canCancel ? `<button class="btn btn-danger btn-sm" onclick="cancelMyInterview(${iv.id})">Cancel</button>` : ""}
               </div>
@@ -70,7 +71,78 @@ async function loadCandidatePortal() {
       )
       .join("");
   }
+
+  await loadCandidateFeedbackSection(interviews);
 }
+
+function renderFeedbackCardsHtml(bundle) {
+  if (!bundle.feedbacks || !bundle.feedbacks.length) {
+    return `<div class="alert alert-info">No feedback submitted yet for this interview (${bundle.submitted_count}/${bundle.total_participants}).</div>`;
+  }
+  return `
+    <div class="alert alert-success">
+      Overall Average Score: <strong>${bundle.aggregate_average} / 5</strong> (${bundle.submitted_count}/${bundle.total_participants} evaluation(s))
+    </div>
+    ${bundle.feedbacks
+      .map(
+        (f) => `
+      <div class="card" style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div><strong>${escapeHtml(f.interviewer_name)}</strong> <span style="font-size:12px;color:var(--text-muted);">(${escapeHtml(f.interviewer_title)})</span></div>
+          ${statusBadge(f.recommendation)}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;font-size:12px;margin-bottom:8px;">
+          <div>Technical Knowledge: <strong>${f.technical_knowledge}/5</strong></div>
+          <div>Communication Skills: <strong>${f.communication_skills}/5</strong></div>
+          <div>Problem-Solving: <strong>${f.problem_solving_ability}/5</strong></div>
+          <div>Team/Cultural Fit: <strong>${f.team_cultural_fit}/5</strong></div>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--text-secondary);">${escapeHtml(f.comments)}</p>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:6px;">Submitted: ${escapeHtml(formatIST(f.submitted_at_ist))}</div>
+      </div>
+    `
+      )
+      .join("")}
+  `;
+}
+
+async function loadCandidateFeedbackSection(interviews) {
+  const container = document.getElementById("cand-feedback-list");
+  if (!container) return;
+  if (!interviews.length) {
+    container.innerHTML = `<div class="empty-state">No interviews available yet.</div>`;
+    return;
+  }
+  const bundles = await Promise.all(
+    interviews.map((iv) => apiFetch(`/api/interviews/${iv.id}/feedback`).catch(() => null))
+  );
+  const valid = bundles.filter(Boolean);
+  if (!valid.length) {
+    container.innerHTML = `<div class="empty-state">Feedback is not available yet.</div>`;
+    return;
+  }
+  container.innerHTML = valid
+    .map(
+      (b) => `
+      <div style="margin-bottom:18px;">
+        <h4 style="margin:0 0 8px;">${escapeHtml(b.interview_title)} ${statusBadge(b.interview_status)}</h4>
+        ${renderFeedbackCardsHtml(b)}
+      </div>
+    `
+    )
+    .join("");
+}
+
+window.viewMyFeedback = async (interviewId) => {
+  try {
+    const bundle = await apiFetch(`/api/interviews/${interviewId}/feedback`);
+    document.getElementById("cand-fb-title").textContent = `Feedback: ${bundle.interview_title}`;
+    document.getElementById("cand-fb-body").innerHTML = renderFeedbackCardsHtml(bundle);
+    openModal("cand-fb-modal");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+};
 
 window.downloadCandIcs = async (id) => {
   try {

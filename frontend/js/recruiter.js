@@ -537,6 +537,17 @@ function bindEvents() {
     document.getElementById("smtp-security").value = "tls";
     document.getElementById("smtp-host").value = "smtp.gmail.com";
     document.getElementById("smtp-port").value = "587";
+    const userVal = document.getElementById("smtp-username").value.trim();
+    if (userVal) {
+      document.getElementById("smtp-from-email").value = userVal;
+    }
+  });
+
+  document.getElementById("smtp-username").addEventListener("input", (e) => {
+    const fromEl = document.getElementById("smtp-from-email");
+    if (!fromEl.value || fromEl.value === "noreply@interviewflow.dev") {
+      fromEl.value = e.target.value.trim();
+    }
   });
 
   document.getElementById("preset-mailpit-btn").addEventListener("click", () => {

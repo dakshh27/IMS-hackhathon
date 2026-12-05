@@ -234,6 +234,8 @@ def update_smtp_config(
         if payload.smtp_password is not None and payload.smtp_password != ""
         else (current.SMTP_PASSWORD or "")
     )
+    if payload.smtp_host.strip().lower() == "smtp.gmail.com" and password_to_save:
+        password_to_save = password_to_save.replace(" ", "")
     updates = {
         "EMAIL_DRY_RUN": "true" if payload.email_dry_run else "false",
         "SMTP_HOST": payload.smtp_host.strip(),
