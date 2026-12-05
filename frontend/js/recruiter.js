@@ -65,10 +65,13 @@ async function loadMeta() {
   panelSelectIds.forEach((selId, idx) => {
     const el = document.getElementById(selId);
     if (!el) return;
+    const prevVal = el.value;
     el.innerHTML = interviewers
       .map((i) => `<option value="${i.id}">${escapeHtml(i.full_name)} — ${escapeHtml(i.title)}</option>`)
       .join("");
-    if (interviewers[idx]) {
+    if (prevVal && interviewers.some((i) => String(i.id) === String(prevVal))) {
+      el.value = prevVal;
+    } else if (interviewers[idx]) {
       el.value = String(interviewers[idx].id);
     }
   });
@@ -1202,7 +1205,7 @@ async function loadThreeInterviewerCalendars() {
         const ivMeta = interviewersCache.find((x) => x.id === id);
         const name = ivMeta ? ivMeta.full_name : `Interviewer #${id}`;
         const title = ivMeta ? ivMeta.title : "";
-        const slots = (slotLists[idx] || []).slice(0, 14);
+        const slots = (slotLists[idx] || []).slice(0, 20);
         const byDate = {};
         slots.forEach((s) => {
           if (!byDate[s.date_ist]) byDate[s.date_ist] = [];
