@@ -246,7 +246,14 @@ def test_full_panel_demo_lifecycle_book_unavailable_reschedule_and_emails(client
     sent_recipients = {e["to"] for e in CAPTURED_EMAILS}
     assert demo["candidate_email"] in sent_recipients
     assert len(sent_recipients) == 4
-    assert all(e["ics"] is not None for e in CAPTURED_EMAILS)
+    for e in CAPTURED_EMAILS:
+        assert "Interview Confirmed:" in e["subject"]
+        assert "Status: Scheduled" in e["text"]
+        assert "Duration: 60 minutes" in e["text"]
+        assert "Rahul Sharma" in e["text"]
+        for iv_name in demo["interviewer_names"]:
+            assert iv_name in e["text"]
+        assert e["ics"] is not None
 
     # 11. A conflicting booking for another candidate at the SAME time on any one of the 3 interviewers must be rejected (409)
     c2_res = client.post(
@@ -340,11 +347,20 @@ def test_full_panel_demo_lifecycle_book_unavailable_reschedule_and_emails(client
     ).scalars().all()
     assert len(new_reserved) == 3
 
-    # 13. Updated invitations (.ics with SEQUENCE=1 & METHOD=REQUEST) emailed to all 4 participants
+    # 13. Updated invitations (.ics with SEQUENCE=1 & METHOD=REQUEST) and detailed emails sent to all 4 participants
     resch_recipients = {e["to"] for e in CAPTURED_EMAILS}
     assert len(resch_recipients) == 4
     assert demo["candidate_email"] in resch_recipients
     for e in CAPTURED_EMAILS:
+        assert "Interview Rescheduled" in e["subject"]
+        assert "Updated Status: Rescheduled" in e["text"]
+        assert "Previous Date & Time:" in e["text"]
+        assert "New Date:" in e["text"]
+        assert "New Time:" in e["text"]
+        assert "Duration: 60 minutes" in e["text"]
+        assert "Reason: Interviewer 2 had urgent meeting conflict" in e["text"]
+        for iv_name in demo["interviewer_names"]:
+            assert iv_name in e["text"]
         assert e["ics"] is not None
         cal = Calendar.from_ical(e["ics"])
         assert str(cal.get("METHOD")) == "REQUEST"

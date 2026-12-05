@@ -638,6 +638,7 @@ def reschedule_interview(
         old_start_utc = interview.scheduled_start_utc
         old_end_utc = interview.scheduled_end_utc
         old_start_ist = format_ist_human(old_start_utc) or ""
+        old_end_ist = format_ist_human(old_end_utc) or ""
         new_primary_slot_id = reserved_map[interview.primary_interviewer_id]
 
         # Move participant slot pointers to newly reserved slots, then release old slots
@@ -691,7 +692,13 @@ def reschedule_interview(
         ) from exc
 
     full_interview = _load_interview_full(db, interview.id)
-    send_reschedule_notifications(db, full_interview, old_start_ist)
+    send_reschedule_notifications(
+        db,
+        full_interview,
+        old_start_ist,
+        old_end_ist=old_end_ist,
+        reason=reason,
+    )
     return full_interview
 
 

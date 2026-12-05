@@ -147,7 +147,7 @@ function renderStatusBoard(board) {
                   <div class="board-card-meta">${escapeHtml(iv.job_role_title)}</div>
                   <div class="board-card-meta">${escapeHtml(formatDateIST(iv.date_ist))} • ${escapeHtml(iv.time_range_ist)}</div>
                   <div class="board-card-meta">${iv.participants && iv.participants.length > 1 ? `Panel (${iv.participants.length} interviewers)` : `Interviewer: ${escapeHtml(iv.primary_interviewer_name)}`}</div>
-                  ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:6px;">Needs Reschedule (Interviewer Conflict)</div>` : ""}
+                  ${iv.needs_reschedule ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;"><span class="badge badge-danger">Conflict Detected</span><span class="badge badge-rescheduled">Rescheduling Required</span></div>` : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
                     ${statusBadge(iv.status)}
                     <button class="btn btn-secondary btn-sm" onclick="viewInterviewFeedback(${iv.id})">
@@ -193,7 +193,7 @@ function renderInterviewsTable(interviews) {
           </td>
           <td>
             ${statusBadge(iv.status)}
-            ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:4px;">Needs Reschedule</div>` : ""}
+            ${iv.needs_reschedule ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;"><span class="badge badge-danger">Conflict Detected</span><span class="badge badge-rescheduled">Rescheduling Required</span></div>` : ""}
             ${iv.feedback_pending ? `<div class="badge badge-rescheduled" style="margin-top:4px;">Missing Feedback</div>` : ""}
           </td>
           <td>
@@ -1025,13 +1025,39 @@ async function loadPanelInterviews() {
       tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No panel interviews yet. Click "Setup / Reset Demo" or create a panel interview above.</td></tr>`;
       return;
     }
+    const statusMap = {};
+    await Promise.all(
+      panels
+        .filter((iv) => iv.status === "scheduled" || iv.status === "rescheduled")
+        .map(async (iv) => {
+          try {
+            statusMap[iv.id] = await apiFetch(`/api/panel-interviews/${iv.id}/status`);
+          } catch {
+            // ignore
+          }
+        })
+    );
+
     tbody.innerHTML = panels
       .map((iv) => {
         const isActive = iv.status === "scheduled" || iv.status === "rescheduled";
+        const panelStatus = statusMap[iv.id];
+        const needsReschedule = panelStatus ? panelStatus.needs_reschedule : iv.needs_reschedule;
         const conflictMap = {};
-        (iv.conflict_details || []).forEach((c) => {
-          conflictMap[c.interviewer_id] = c.reason;
-        });
+        if (panelStatus && Array.isArray(panelStatus.participant_statuses)) {
+          panelStatus.participant_statuses.forEach((ps) => {
+            if (!ps.is_available) {
+              conflictMap[ps.interviewer_id] = ps.reason || "Marked unavailable / conflicting commitment";
+            }
+          });
+        } else {
+          (iv.conflict_details || []).forEach((msg) => {
+            const matched = (iv.participants || []).find((p) => String(msg).startsWith(`${p.full_name}:`));
+            if (matched) {
+              conflictMap[matched.interviewer_id] = String(msg).slice(matched.full_name.length + 1).trim();
+            }
+          });
+        }
         const participantHtml = (iv.participants || [])
           .map((p) => {
             const cReason = conflictMap[p.interviewer_id];
@@ -1047,7 +1073,7 @@ async function loadPanelInterviews() {
                 </span>
                 ${
                   isActive && !cReason
-                    ? `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" onclick="markPanelUnavailable(${iv.id}, ${p.interviewer_id}, '${escapeHtml(p.full_name)}')">Mark Unavailable</button>`
+                    ? `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" onclick="markPanelUnavailable(${iv.id}, ${p.interviewer_id}, '${escapeHtml(p.full_name)}')">Add Conflict / Unavailable</button>`
                     : ""
                 }
               </div>
@@ -1070,9 +1096,12 @@ async function loadPanelInterviews() {
             </td>
             <td>
               ${
-                iv.needs_reschedule
-                  ? `<span class="badge badge-danger">Conflict Detected — Needs Reschedule</span>
-                     <div style="font-size:11px;color:var(--danger);margin-top:4px;">Cannot proceed with missing panelist.</div>`
+                needsReschedule
+                  ? `<div style="display:flex;gap:4px;flex-wrap:wrap;">
+                       <span class="badge badge-danger">Conflict Detected</span>
+                       <span class="badge badge-rescheduled">Rescheduling Required</span>
+                     </div>
+                     <div style="font-size:11px;color:var(--danger);margin-top:4px;">All 3 interviewers are required — cannot proceed with 2.</div>`
                   : `<span class="badge badge-completed">All ${iv.participants.length} Panelists Confirmed</span>`
               }
             </td>
@@ -1080,7 +1109,7 @@ async function loadPanelInterviews() {
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${
                   isActive
-                    ? `<button type="button" class="btn ${iv.needs_reschedule ? "btn-primary" : "btn-secondary"} btn-sm" onclick="openPanelRescheduleModal(${iv.id})">Find Common Slot &amp; Reschedule</button>`
+                    ? `<button type="button" class="btn ${needsReschedule ? "btn-primary" : "btn-secondary"} btn-sm" onclick="openPanelRescheduleModal(${iv.id})">Find Common Slot &amp; Reschedule</button>`
                     : ""
                 }
                 <button type="button" class="btn btn-secondary btn-sm" onclick="downloadIcs(${iv.id})">.ics</button>

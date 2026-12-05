@@ -18,7 +18,7 @@ from app.models import (
     NotificationType,
 )
 from app.services.calendar_service import build_interview_ics
-from app.utils.timezone import format_ist_human, utc_now
+from app.utils.timezone import format_ist_human, utc_now, utc_to_ist
 
 logger = logging.getLogger(__name__)
 
@@ -221,18 +221,22 @@ def send_booking_invitation_email(db: Session, booking_token: BookingToken) -> O
 
 
 def send_booking_notifications(db: Session, interview: Interview) -> list[Notification]:
-    """Send booking confirmation + .ics calendar invite to candidate and interviewers."""
+    """Send booking confirmation + .ics calendar invite to candidate and all interviewers."""
     ics_bytes = build_interview_ics(interview, method="REQUEST")
+    start_ist_dt = utc_to_ist(interview.scheduled_start_utc)
+    date_label_ist = start_ist_dt.strftime("%d %b %Y (%A)") if start_ist_dt else ""
     start_ist = format_ist_human(interview.scheduled_start_utc)
     end_ist = format_ist_human(interview.scheduled_end_utc)
     role_title = interview.job_role.title if interview.job_role else "Role"
     candidate_name = interview.candidate.full_name if interview.candidate else "Candidate"
-    interviewer_names = ", ".join(
-        p.interviewer.user.full_name
+    candidate_email = interview.candidate.email if interview.candidate else ""
+    status_label = interview.status.value.replace("_", " ").title()
+    interviewer_details = ", ".join(
+        f"{p.interviewer.user.full_name} ({p.interviewer.title})"
         for p in (interview.participants or [])
         if p.interviewer and p.interviewer.user
     ) or (
-        interview.primary_interviewer.user.full_name
+        f"{interview.primary_interviewer.user.full_name} ({interview.primary_interviewer.title})"
         if interview.primary_interviewer and interview.primary_interviewer.user
         else "Interviewer"
     )
@@ -243,10 +247,13 @@ def send_booking_notifications(db: Session, interview: Interview) -> list[Notifi
         text_body = (
             f"Hi {name},\n\n"
             f"Your interview on InterviewFlow has been confirmed.\n\n"
-            f"Candidate: {candidate_name}\n"
+            f"Status: {status_label}\n"
+            f"Candidate: {candidate_name} ({candidate_email})\n"
             f"Role: {role_title}\n"
-            f"Interviewer(s): {interviewer_names}\n"
-            f"When: {start_ist} – {end_ist}\n"
+            f"Interviewer(s): {interviewer_details}\n"
+            f"Date: {date_label_ist}\n"
+            f"Start Time: {start_ist}\n"
+            f"End Time: {end_ist}\n"
             f"Duration: {interview.duration_minutes} minutes\n"
             f"Meeting Link: {interview.meeting_link}\n"
             f"Location: {interview.location}\n\n"
@@ -259,14 +266,16 @@ def send_booking_notifications(db: Session, interview: Interview) -> list[Notifi
             <p>Hi <strong>{name}</strong>,</p>
             <p>Your interview has been scheduled via <strong>InterviewFlow</strong>.</p>
             <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-              <tr><td style="padding:6px 0;color:#64748b;">Candidate</td><td style="padding:6px 0;font-weight:600;">{candidate_name}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Status</td><td style="padding:6px 0;font-weight:700;color:#059669;">{status_label}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Candidate</td><td style="padding:6px 0;font-weight:600;">{candidate_name} ({candidate_email})</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Role</td><td style="padding:6px 0;font-weight:600;">{role_title}</td></tr>
-              <tr><td style="padding:6px 0;color:#64748b;">Interviewer(s)</td><td style="padding:6px 0;">{interviewer_names}</td></tr>
-              <tr><td style="padding:6px 0;color:#64748b;">Date &amp; Time</td><td style="padding:6px 0;font-weight:600;">{start_ist}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Interviewer(s)</td><td style="padding:6px 0;">{interviewer_details}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Date</td><td style="padding:6px 0;font-weight:600;">{date_label_ist}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Time (IST)</td><td style="padding:6px 0;font-weight:600;">{start_ist} &ndash; {end_ist}</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Duration</td><td style="padding:6px 0;">{interview.duration_minutes} minutes</td></tr>
               <tr><td style="padding:6px 0;color:#64748b;">Meeting Link</td><td style="padding:6px 0;"><a href="{interview.meeting_link}">{interview.meeting_link}</a></td></tr>
             </table>
-            <p style="color:#475569;font-size:13px;">The <code>.ics</code> calendar invitation is attached.</p>
+            <p style="color:#475569;font-size:13px;">The <code>.ics</code> calendar invitation is attached to update your calendar.</p>
           </div>
         </div>
         """
@@ -288,50 +297,73 @@ def send_booking_notifications(db: Session, interview: Interview) -> list[Notifi
 
 
 def send_reschedule_notifications(
-    db: Session, interview: Interview, old_start_ist: str
+    db: Session,
+    interview: Interview,
+    old_start_ist: str,
+    old_end_ist: str | None = None,
+    reason: str | None = None,
 ) -> list[Notification]:
-    """Send updated calendar invite and reschedule notification to candidate and all interviewers."""
+    """Send updated calendar invite and detailed reschedule notification to candidate and all interviewers."""
     ics_bytes = build_interview_ics(interview, method="REQUEST")
     new_start_ist = format_ist_human(interview.scheduled_start_utc)
+    new_end_ist = format_ist_human(interview.scheduled_end_utc)
+    new_start_dt = utc_to_ist(interview.scheduled_start_utc)
+    new_date_label = new_start_dt.strftime("%d %b %Y (%A)") if new_start_dt else ""
     role_title = interview.job_role.title if interview.job_role else "Role"
     candidate_name = interview.candidate.full_name if interview.candidate else "Candidate"
-    interviewer_names = ", ".join(
-        p.interviewer.user.full_name
+    candidate_email = interview.candidate.email if interview.candidate else ""
+    status_label = interview.status.value.replace("_", " ").title()
+    previous_window = f"{old_start_ist} – {old_end_ist}" if old_end_ist else old_start_ist
+    reason_text = (
+        reason
+        or (interview.rescheduling_history[-1].reason if interview.rescheduling_history else None)
+        or "Interviewer availability conflict"
+    )
+    interviewer_details = ", ".join(
+        f"{p.interviewer.user.full_name} ({p.interviewer.title})"
         for p in (interview.participants or [])
         if p.interviewer and p.interviewer.user
     ) or (
-        interview.primary_interviewer.user.full_name
+        f"{interview.primary_interviewer.user.full_name} ({interview.primary_interviewer.title})"
         if interview.primary_interviewer and interview.primary_interviewer.user
         else "Interviewer"
     )
 
     sent: list[Notification] = []
     for name, email, role in _get_interview_recipients(interview):
-        subject = f"Interview Rescheduled: {candidate_name} — {role_title} ({new_start_ist})"
+        subject = f"Interview Rescheduled (Time Changed): {candidate_name} — {role_title} ({new_start_ist})"
         text_body = (
             f"Hi {name},\n\n"
-            f"Your interview has been rescheduled.\n\n"
-            f"Candidate: {candidate_name}\n"
+            f"Please note that your interview time on InterviewFlow has changed and been rescheduled.\n\n"
+            f"Updated Status: {status_label}\n"
+            f"Candidate: {candidate_name} ({candidate_email})\n"
             f"Role: {role_title}\n"
-            f"Interviewer(s): {interviewer_names}\n"
-            f"Previous Time: {old_start_ist}\n"
-            f"New Time: {new_start_ist}\n"
+            f"Interviewer(s): {interviewer_details}\n"
+            f"Previous Date & Time: {previous_window}\n"
+            f"New Date: {new_date_label}\n"
+            f"New Time: {new_start_ist} – {new_end_ist}\n"
             f"Duration: {interview.duration_minutes} minutes\n"
+            f"Reason: {reason_text}\n"
             f"Meeting Link: {interview.meeting_link}\n\n"
-            f"An updated calendar invitation (.ics, Sequence #{interview.ics_sequence}) is attached.\n"
+            f"An updated calendar invitation (.ics, UID {interview.uid}, Sequence #{interview.ics_sequence}) is attached and replaces the previous event.\n"
         )
         html_body = f"""
         <div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:12px;">
           <div style="background:#ffffff;padding:24px;border-radius:10px;border:1px solid #e2e8f0;">
-            <h2 style="color:#d97706;margin-top:0;">Interview Rescheduled</h2>
+            <h2 style="color:#d97706;margin-top:0;">Interview Rescheduled &mdash; Time Changed</h2>
             <p>Hi <strong>{name}</strong>,</p>
-            <p>The interview for <strong>{candidate_name}</strong> ({role_title}) has been moved to a new slot.</p>
-            <p><strong>Interviewer(s):</strong> {interviewer_names}<br/>
-               <strong>Previous:</strong> {old_start_ist}<br/>
-               <strong>New Time:</strong> {new_start_ist}<br/>
-               <strong>Duration:</strong> {interview.duration_minutes} minutes<br/>
-               <strong>Meeting Link:</strong> <a href="{interview.meeting_link}">{interview.meeting_link}</a></p>
-            <p style="color:#475569;font-size:13px;">Updated <code>.ics</code> invite attached (Sequence {interview.ics_sequence}).</p>
+            <p>Please note that the interview for <strong>{candidate_name}</strong> ({candidate_email}) &mdash; <strong>{role_title}</strong> has been moved to a new time slot.</p>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+              <tr><td style="padding:6px 0;color:#64748b;">Updated Status</td><td style="padding:6px 0;font-weight:700;color:#d97706;">{status_label}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Interviewer(s)</td><td style="padding:6px 0;">{interviewer_details}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Previous Date &amp; Time</td><td style="padding:6px 0;text-decoration:line-through;color:#991b1b;">{previous_window}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">New Date</td><td style="padding:6px 0;font-weight:600;">{new_date_label}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">New Time (IST)</td><td style="padding:6px 0;font-weight:700;color:#059669;">{new_start_ist} &ndash; {new_end_ist}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Duration</td><td style="padding:6px 0;">{interview.duration_minutes} minutes</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Reason</td><td style="padding:6px 0;">{reason_text}</td></tr>
+              <tr><td style="padding:6px 0;color:#64748b;">Meeting Link</td><td style="padding:6px 0;"><a href="{interview.meeting_link}">{interview.meeting_link}</a></td></tr>
+            </table>
+            <p style="color:#475569;font-size:13px;">The updated <code>.ics</code> invite is attached (Sequence #{interview.ics_sequence}) so your calendar updates the existing event cleanly.</p>
           </div>
         </div>
         """

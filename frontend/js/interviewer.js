@@ -94,7 +94,7 @@ function renderInterviews() {
           </td>
           <td>
             ${statusBadge(iv.status)}
-            ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:4px;">Needs Reschedule (Panel Conflict)</div>` : ""}
+            ${iv.needs_reschedule ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;"><span class="badge badge-danger">Conflict Detected</span><span class="badge badge-rescheduled">Rescheduling Required</span></div>` : ""}
             ${iv.participants && iv.participants.length > 1 ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Panel: ${escapeHtml(iv.participants.map((p) => p.full_name).join(", "))}</div>` : ""}
             <div style="font-size:11px;margin-top:4px;">
               ${iSubmitted ? `<span class="badge badge-completed">My FB Submitted</span>` : iv.status !== "cancelled" ? `<span class="badge badge-rescheduled">My FB Pending</span>` : ""}
@@ -108,7 +108,7 @@ function renderInterviews() {
               ${canSubmit ? `<button class="btn btn-primary btn-sm" onclick="openSubmitFeedback(${iv.id}, '${escapeHtml(iv.candidate_name)}')">Submit Feedback</button>` : ""}
               <button class="btn btn-secondary btn-sm" onclick="viewPeerFeedback(${iv.id})">View Feedback (${iv.feedback_count}/${iv.expected_feedback_count})</button>
               ${canComplete ? `<button class="btn btn-success btn-sm" onclick="markInterviewDone(${iv.id})">Mark Completed</button>` : ""}
-              ${iv.status === "scheduled" || iv.status === "rescheduled" ? `<button class="btn btn-danger btn-sm" onclick="markMyTimeUnavailable(${iv.id}, '${escapeHtml(iv.scheduled_start_utc)}', '${escapeHtml(iv.scheduled_end_utc)}', ${iv.participants && iv.participants.length > 1 ? "true" : "false"})">Mark Unavailable</button>` : ""}
+              ${iv.status === "scheduled" || iv.status === "rescheduled" ? `<button class="btn btn-danger btn-sm" onclick="markMyTimeUnavailable(${iv.id}, '${escapeHtml(iv.scheduled_start_utc)}', '${escapeHtml(iv.scheduled_end_utc)}', ${iv.participants && iv.participants.length > 1 ? "true" : "false"})">Add Conflict / Unavailable</button>` : ""}
               <button class="btn btn-secondary btn-sm" onclick="downloadIvIcs(${iv.id})">.ics</button>
             </div>
           </td>
