@@ -4,274 +4,145 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>InterviewFlow — Interview Scheduling &amp; Feedback Platform</title>
+  <link rel="stylesheet" href="css/styles.css" />
   <style>
-    :root {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #4f46e5;
-      --purple: #7c3aed;
-      --green: #059669;
-      --amber: #d97706;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    .hero-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       background: radial-gradient(circle at top right, #eef2ff 0%, #f8fafc 45%, #ffffff 100%);
-      color: var(--text);
-      line-height: 1.55;
     }
-    .nav {
-      max-width: 1180px;
+    .hero-nav {
+      max-width: 1200px;
+      width: 100%;
       margin: 0 auto;
       padding: 20px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .hero-main {
+      max-width: 1200px;
+      width: 100%;
+      margin: auto;
+      padding: 36px 24px 64px;
     }
-    .logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent), var(--purple));
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
-    }
-    .btn {
+    .hero-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 13px;
-      text-decoration: none;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent), var(--purple));
-      color: #fff;
-      border-color: transparent;
-    }
-    .wrap {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 16px 24px 64px;
-    }
-    .pill {
-      display: inline-block;
-      background: #eef2ff;
+      background: var(--accent-soft);
       color: var(--accent);
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 12px;
       font-weight: 700;
-      margin-bottom: 14px;
+      font-size: 12px;
+      margin-bottom: 16px;
     }
-    h1 {
-      font-size: clamp(30px, 4.5vw, 46px);
+    .hero-title {
+      font-size: clamp(32px, 5vw, 48px);
       line-height: 1.12;
-      margin: 0 0 14px;
+      font-weight: 800;
       letter-spacing: -0.03em;
+      margin: 0 0 16px;
+      max-width: 760px;
     }
-    .sub {
-      color: var(--muted);
-      font-size: 16px;
-      max-width: 740px;
-      margin: 0 0 24px;
+    .hero-sub {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 640px;
+      margin: 0 0 28px;
     }
-    .notice {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      color: #1e3a8a;
-      padding: 14px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      margin-bottom: 28px;
-    }
-    .grid {
+    .feature-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
-      margin-bottom: 36px;
+      margin-top: 40px;
     }
-    .card {
-      background: var(--surface);
+    .feature-card {
+      background: #ffffff;
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: var(--radius-md);
       padding: 20px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      box-shadow: var(--shadow-sm);
     }
-    .card h3 {
+    .feature-card h3 {
       margin: 0 0 8px;
-      font-size: 16px;
+      font-size: 15px;
     }
-    .card p {
+    .feature-card p {
       margin: 0;
+      color: var(--text-secondary);
       font-size: 13px;
-      color: var(--muted);
-    }
-    .section-title {
-      font-size: 22px;
-      margin: 34px 0 14px;
-      letter-spacing: -0.02em;
-    }
-    .diagram-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-    }
-    .diagram-card h3 {
-      margin: 0 0 10px;
-      font-size: 16px;
-    }
-    .diagram-card img {
-      width: 100%;
-      height: auto;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      display: block;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      font-size: 13px;
-    }
-    th, td {
-      padding: 11px 14px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
-    th {
-      background: #f1f5f9;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
-    pre {
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 14px 16px;
-      border-radius: 10px;
-      overflow-x: auto;
-      font-size: 13px;
-    }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
   </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="brand">
-      <div class="logo">IF</div>
-      <div>
-        <strong>InterviewFlow</strong>
-        <div style="font-size:12px;color:var(--muted);">Interview Scheduling &amp; Feedback Platform</div>
+  <div class="hero-wrap">
+    <header class="hero-nav">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="brand-logo">IF</div>
+        <div>
+          <strong style="font-size:17px;">InterviewFlow</strong>
+          <div style="font-size:11px;color:var(--text-muted);font-weight:600;">Asia/Kolkata (IST)</div>
+        </div>
       </div>
-    </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <a class="btn" href="https://github.com/dakshh27/IMS-hackhathon" target="_blank">View Source on GitHub</a>
-      <a class="btn btn-primary" href="https://github.com/codespaces/new?repo=dakshh27/IMS-hackhathon" target="_blank">Launch Live in Codespaces</a>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <div class="pill">FastAPI &bull; MySQL 8 &bull; Mailpit &bull; Row-Locked Booking &bull; Independent Feedback</div>
-    <h1>Automated Technical Interview Scheduling &amp; Evaluation Platform</h1>
-    <p class="sub">
-      InterviewFlow automates interviewer availability management, conflict-free candidate self-service booking,
-      RFC 5545 <code>.ics</code> calendar invitations, 24-hour APScheduler reminders, and independent structured evaluations across 4 dedicated role dashboards.
-    </p>
-
-    <div class="notice">
-      <strong>GitHub Pages Static Showcase:</strong> GitHub Pages hosts static web pages and diagrams. To run the interactive Python/FastAPI backend &amp; database live, click <strong>Launch Live in Codespaces</strong> above or run <code>docker compose up --build</code> locally.
-    </div>
-
-    <div class="grid">
-      <div class="card">
-        <h3>Zero Double-Booking</h3>
-        <p>Database transactions with <code>SELECT ... FOR UPDATE</code> row-level locking, atomic slot claims, and unique active-slot constraints prevent concurrent races.</p>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <a href="https://github.com/dakshh27/IMS-hackhathon" target="_blank" class="btn btn-secondary">GitHub Repo</a>
+        <a href="login.html" class="btn btn-primary" id="hero-login-btn">Sign In to Workspace</a>
       </div>
-      <div class="card">
-        <h3>Independent Feedback Lock</h3>
-        <p>Interviewers rate 4 criteria (1&ndash;5) plus Advance/Hold/Reject. Backend RBAC blocks peer evaluations until the viewer submits their own scorecard.</p>
+    </header>
+
+    <main class="hero-main">
+      <div class="hero-badge">Automated Scheduling • Row-Locked Slots • Independent Feedback</div>
+      <h1 class="hero-title">Streamline Technical Hiring from Availability to Offer</h1>
+      <p class="hero-sub">
+        InterviewFlow automates interviewer slot generation, conflict-free candidate self-service booking,
+        RFC-5545 calendar invitations, 24-hour reminders, and independent structured evaluations.
+      </p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a href="login.html" class="btn btn-primary" style="padding:12px 22px;font-size:14px;">Launch Role Dashboard</a>
+        <a href="pages/book.html?token=demo-book-meera-frontend" class="btn btn-secondary" style="padding:12px 20px;font-size:14px;">Preview Candidate Booking Link</a>
       </div>
-      <div class="card">
-        <h3>.ICS Invites &amp; 24h Reminders</h3>
-        <p>Generates RFC 5545 calendar invitations with stable UIDs and sequences, sent via Mailpit or live Gmail SMTP with deduplicated 24-hour reminders.</p>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>Zero Double-Booking</h3>
+          <p>MySQL 8 transactions with <code>SELECT ... FOR UPDATE</code> row-level locking and unique active-slot constraints prevent race conditions.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Independent Feedback</h3>
+          <p>Interviewers must submit their own 1–5 structured scorecard before backend authorization unlocks peer evaluations.</p>
+        </div>
+        <div class="feature-card">
+          <h3>Calendar &amp; 24h Reminders</h3>
+          <p>Generates valid <code>.ics</code> invites with stable UIDs and sequences, delivered via Mailpit SMTP with APScheduler reminders.</p>
+        </div>
+        <div class="feature-card">
+          <h3>4 Dedicated Dashboards</h3>
+          <p>Tailored workspaces for Recruiters, Interviewers, Candidates, and Hiring Managers with Excel exports and pipeline analytics.</p>
+        </div>
       </div>
-      <div class="card">
-        <h3>4 Role Dashboards &amp; Exports</h3>
-        <p>Dedicated portals for Recruiter, Interviewer, Candidate, and Hiring Manager with 5-column Status Board, Candidate Comparison, and OpenPyXL <code>.xlsx</code> export.</p>
-      </div>
-    </div>
+    </main>
+  </div>
 
-    <h2 class="section-title">System &amp; Hierarchy Flowcharts</h2>
-
-    <div class="diagram-card">
-      <h3>1. End-to-End System Architecture &amp; Runtime Flow</h3>
-      <img src="interviewflow_system_flowchart.png" alt="InterviewFlow System Architecture Flowchart" />
-    </div>
-
-    <div class="diagram-card">
-      <h3>2. Role Hierarchy, Responsibility Chain &amp; Access Control</h3>
-      <img src="interviewflow_hierarchy_chain.png" alt="InterviewFlow Role Hierarchy Flowchart" />
-    </div>
-
-    <div class="diagram-card">
-      <h3>3. People Organization &amp; Reporting Hierarchy</h3>
-      <img src="interviewflow_people_hierarchy.png" alt="InterviewFlow People Organization Chart" />
-    </div>
-
-    <h2 class="section-title">Demo Accounts (Seeded Sample Data)</h2>
-    <div style="overflow-x:auto;margin-bottom:28px;">
-      <table>
-        <thead>
-          <tr>
-            <th>Role</th>
-            <th>Email</th>
-            <th>Password</th>
-            <th>Dashboard Route</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>Recruiter / Admin</strong></td><td><code>ananya.sharma@interviewflow.dev</code></td><td><code>Recruiter123!</code></td><td><code>/recruiter</code></td></tr>
-          <tr><td><strong>Interviewer (Lead)</strong></td><td><code>arjun.nair@interviewflow.dev</code></td><td><code>Interviewer123!</code></td><td><code>/interviewer</code></td></tr>
-          <tr><td><strong>Interviewer (Peer Lock Demo)</strong></td><td><code>devansh.joshi@interviewflow.dev</code></td><td><code>Interviewer123!</code></td><td><code>/interviewer</code></td></tr>
-          <tr><td><strong>Candidate Portal</strong></td><td><code>aarav.patel@candidates.interviewflow.dev</code></td><td><code>Candidate123!</code></td><td><code>/candidate</code></td></tr>
-          <tr><td><strong>Hiring Manager</strong></td><td><code>vikram.kapoor@interviewflow.dev</code></td><td><code>Manager123!</code></td><td><code>/hiring-manager</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <h2 class="section-title">Run Full Interactive App Locally</h2>
-    <pre><code>git clone https://github.com/dakshh27/IMS-hackhathon.git
-cd IMS-hackhathon
-docker compose up --build</code></pre>
-  </main>
+  <script src="js/api.js"></script>
+  <script>
+    const storedUser = getStoredUser();
+    const token = getToken();
+    if (token && storedUser && storedUser.role) {
+      const map = {
+        recruiter: "pages/recruiter.html",
+        interviewer: "pages/interviewer.html",
+        candidate: "pages/candidate.html",
+        hiring_manager: "pages/hiring-manager.html",
+      };
+      const btn = document.getElementById("hero-login-btn");
+      if (btn && map[storedUser.role]) {
+        btn.textContent = "Go to My Dashboard";
+        btn.href = map[storedUser.role];
+      }
+    }
+  </script>
 </body>
 </html>

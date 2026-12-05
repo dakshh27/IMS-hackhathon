@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recruiter Dashboard — InterviewFlow</title>
+  <link rel="stylesheet" href="../css/styles.css?v=3" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo">IF</div>
+        <div class="brand-text">
+          <strong>InterviewFlow</strong>
+          <span>Recruiter Console</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-section="overview">Status Board &amp; Overview</button>
+        <button class="nav-item" data-section="candidates">Candidates &amp; Booking Links</button>
+        <button class="nav-item" data-section="interviews">All Interviews</button>
+        <button class="nav-item" data-section="analytics">Workload &amp; Comparison</button>
+        <button class="nav-item" data-section="notifications">Emails &amp; Reminders</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="avatar" id="sidebar-user-avatar">IF</div>
+          <div class="user-meta">
+            <div class="name" id="sidebar-user-name">Loading...</div>
+            <div class="role-pill" id="sidebar-user-role">Recruiter</div>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="logout-btn" style="width:100%;">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn">&#9776;</button>
+          <div>
+            <h1 class="page-title">Recruitment Command Center</h1>
+            <p class="page-subtitle">Manage candidates, booking links, schedules &amp; feedback completion</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="tz-badge">Asia/Kolkata (IST)</span>
+          <a href="/inbox" class="btn btn-secondary btn-sm">Email Inbox</a>
+          <a href="http://localhost:8025" target="_blank" class="btn btn-secondary btn-sm">Mailpit (Docker)</a>
+          <button class="btn btn-secondary btn-sm" id="export-excel-btn">Export Excel (.xlsx)</button>
+          <button class="btn btn-primary btn-sm" id="open-new-candidate-btn">+ New Candidate</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- SECTION: Overview & Status Board -->
+        <section class="section-panel active" id="section-overview">
+          <div class="kpi-grid" id="recruiter-kpis"></div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3 class="card-title">Filter Recruitment Pipeline</h3>
+              <button class="btn btn-secondary btn-sm" id="reset-filters-btn">Reset Filters</button>
+            </div>
+            <div class="form-grid">
+              <div class="form-group" style="margin:0;">
+                <label for="f-recruiter">Recruiter</label>
+                <select id="f-recruiter"><option value="">All Recruiters</option></select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="f-role">Job Role</label>
+                <select id="f-role"><option value="">All Job Roles</option></select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="f-status">Interview Status</label>
+                <select id="f-status">
+                  <option value="">All Statuses</option>
+                  <option value="scheduled">Scheduled</option>
+                  <option value="completed">Completed</option>
+                  <option value="rescheduled">Rescheduled</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="f-date-from">From Date (IST)</label>
+                <input id="f-date-from" type="date" />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="f-date-to">To Date (IST)</label>
+                <input id="f-date-to" type="date" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Recruitment Status Board</h3>
+              <span style="font-size:12px;color:var(--text-muted);">Completed interviews missing feedback are highlighted in amber</span>
+            </div>
+            <div class="board-grid" id="status-board"></div>
+          </div>
+        </section>
+
+        <!-- SECTION: Candidates -->
+        <section class="section-panel" id="section-candidates">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Candidates Directory &amp; Self-Service Links</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="cand-search" type="text" placeholder="Search name, email, role..." style="width:210px;" />
+                <div style="display:inline-flex;gap:4px;background:var(--bg-muted);padding:3px;border-radius:8px;border:1px solid var(--border);">
+                  <button type="button" class="btn btn-sm btn-primary" id="cand-filter-active">Active</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="cand-filter-archived">Archived (<span id="archived-count">0</span>)</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="cand-filter-all">All</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:500;cursor:pointer;">
+                  <input id="cand-show-archived" type="checkbox" style="width:auto;padding:0;" /> Show Archived
+                </label>
+                <button class="btn btn-secondary btn-sm" id="open-direct-book-btn">Direct Schedule</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Job Role</th>
+                    <th>Assigned Interviewer</th>
+                    <th>Stage</th>
+                    <th>Unique Booking Link</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="candidates-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: Interviews -->
+        <section class="section-panel" id="section-interviews">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">All Interviews</h3>
+              <button class="btn btn-secondary btn-sm" id="refresh-interviews-btn">Refresh</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Interview</th>
+                    <th>Candidate</th>
+                    <th>Interviewer(s)</th>
+                    <th>When (IST)</th>
+                    <th>Status</th>
+                    <th>Feedback</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="interviews-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: Analytics -->
+        <section class="section-panel" id="section-analytics">
+          <div class="grid-2" style="margin-bottom:18px;">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Interviewer Workload (Assigned Interviews)</h3>
+              </div>
+              <div id="workload-chart"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Interviewer Capacity &amp; Feedback SLA</h3>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Interviewer</th>
+                      <th>Assigned</th>
+                      <th>Upcoming</th>
+                      <th>Open Slots</th>
+                      <th>Pending FB</th>
+                    </tr>
+                  </thead>
+                  <tbody id="workload-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Candidate Comparison Matrix</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Role</th>
+                    <th>Stage</th>
+                    <th>Tech</th>
+                    <th>Comm</th>
+                    <th>Problem</th>
+                    <th>Fit</th>
+                    <th>Overall</th>
+                    <th>Recommendations</th>
+                  </tr>
+                </thead>
+                <tbody id="comparison-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: Notifications & Reminders -->
+        <section class="section-panel" id="section-notifications">
+          <div class="grid-2" style="margin-bottom:18px;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Live Email Delivery (SMTP Settings)</h3>
+                  <p style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">
+                    Enable real SMTP (e.g., Gmail App Password) so candidates &amp; interviewers receive real emails.
+                  </p>
+                </div>
+                <span class="badge badge-new" id="smtp-mode-badge">Checking...</span>
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="preset-gmail-btn">Fill Gmail SMTP (587)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="preset-mailpit-btn">Fill Docker Mailpit</button>
+              </div>
+              <form id="smtp-config-form">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="smtp-mode">Delivery Mode</label>
+                    <select id="smtp-mode">
+                      <option value="false">Live SMTP Delivery (Real Emails)</option>
+                      <option value="true">Dry Run (Built-In Inbox Only)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="smtp-security">Encryption</label>
+                    <select id="smtp-security">
+                      <option value="tls">STARTTLS (Port 587 - Gmail/Outlook)</option>
+                      <option value="ssl">SSL/TLS (Port 465)</option>
+                      <option value="none">None (Local Mailpit 1025)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="smtp-host">SMTP Host</label>
+                    <input id="smtp-host" placeholder="smtp.gmail.com" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="smtp-port">SMTP Port</label>
+                    <input id="smtp-port" type="number" value="587" required />
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="smtp-username">SMTP Username (Your Email)</label>
+                    <input id="smtp-username" type="email" placeholder="yourname@gmail.com" />
+                  </div>
+                  <div class="form-group">
+                    <label for="smtp-password">SMTP / App Password</label>
+                    <input id="smtp-password" type="password" placeholder="16-char Gmail App Password" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="smtp-from-email">Sender ("From") Email</label>
+                  <input id="smtp-from-email" type="email" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save SMTP Settings</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Send Test Email &amp; Setup Guide</h3>
+              </div>
+              <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+                Enter any email address below to test real email delivery right now:
+              </p>
+              <form id="test-smtp-form" style="display:flex;gap:8px;align-items:flex-end;margin-bottom:14px;">
+                <div class="form-group" style="flex:1;margin:0;">
+                  <label for="test-smtp-email">Recipient Email</label>
+                  <input id="test-smtp-email" type="email" required placeholder="recipient@gmail.com" />
+                </div>
+                <button type="submit" class="btn btn-primary" id="send-test-email-btn">Send Test Email</button>
+              </form>
+              <div id="test-smtp-result" class="alert" style="display:none;"></div>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">
+                <strong>Gmail Setup Tip:</strong><br/>
+                1. Enable 2-Step Verification on your Google Account.<br/>
+                2. Create an <strong>App Password</strong> (Google Account &rarr; Security &rarr; App Passwords).<br/>
+                3. Click <strong>Fill Gmail SMTP (587)</strong>, enter your Gmail &amp; 16-character App Password, click <strong>Save SMTP Settings</strong>, then send a test email.
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Email Notifications &amp; 24-Hour Reminder Scheduler</h3>
+                <p style="margin:4px 0 0;font-size:12px;color:var(--text-muted);">
+                  APScheduler checks every 60s and deduplicates reminders per interview/recipient. View full HTML emails in Built-In Inbox or Mailpit.
+                </p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-primary btn-sm" id="run-reminders-btn">Run 24h Reminder Check Now</button>
+                <a href="/inbox" class="btn btn-secondary btn-sm">Open Built-In Email Inbox</a>
+                <a href="http://localhost:8025" target="_blank" class="btn btn-secondary btn-sm">Mailpit (Docker)</a>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Recipient</th>
+                    <th>Subject</th>
+                    <th>.ics</th>
+                    <th>Status</th>
+                    <th>Sent At (IST)</th>
+                  </tr>
+                </thead>
+                <tbody id="notifications-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Candidate Create/Edit Modal -->
+  <div class="modal-backdrop" id="candidate-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="candidate-modal-title">New Candidate</h3>
+        <button class="modal-close" onclick="closeModal('candidate-modal')">&times;</button>
+      </div>
+      <form id="candidate-form">
+        <input type="hidden" id="cand-id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cand-name">Full Name *</label>
+            <input id="cand-name" required />
+          </div>
+          <div class="form-group">
+            <label for="cand-email">Email *</label>
+            <input id="cand-email" type="email" required />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cand-phone">Phone</label>
+            <input id="cand-phone" placeholder="+91-..." />
+          </div>
+          <div class="form-group">
+            <label for="cand-role">Job Role *</label>
+            <select id="cand-role" required></select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cand-interviewer">Assigned Interviewer</label>
+            <select id="cand-interviewer"><option value="">Unassigned</option></select>
+          </div>
+          <div class="form-group">
+            <label for="cand-stage">Pipeline Stage</label>
+            <select id="cand-stage">
+              <option value="new">New</option>
+              <option value="invited">Invited</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="completed">Completed</option>
+              <option value="advance">Advance</option>
+              <option value="hold">Hold</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="cand-notes">Notes</label>
+          <textarea id="cand-notes" rows="2"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('candidate-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Candidate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generate Booking Link Modal -->
+  <div class="modal-backdrop" id="token-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Generate Unique Booking Link</h3>
+        <button class="modal-close" onclick="closeModal('token-modal')">&times;</button>
+      </div>
+      <form id="token-form">
+        <input type="hidden" id="tok-cand-id" />
+        <p style="margin-top:0;color:var(--text-secondary);">Candidate: <strong id="tok-cand-name"></strong></p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="tok-interviewer">Primary Interviewer *</label>
+            <select id="tok-interviewer" required></select>
+          </div>
+          <div class="form-group">
+            <label for="tok-duration">Duration *</label>
+            <select id="tok-duration">
+              <option value="30">30 minutes</option>
+              <option value="45" selected>45 minutes</option>
+              <option value="60">60 minutes</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="tok-type">Interview Type</label>
+            <select id="tok-type">
+              <option value="technical">Technical</option>
+              <option value="screening">Screening</option>
+              <option value="system_design">System Design</option>
+              <option value="panel">Panel</option>
+              <option value="behavioral">Behavioral</option>
+              <option value="final">Final</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="tok-panel">Additional Panel Interviewers (Ctrl/Cmd+Click)</label>
+            <select id="tok-panel" multiple style="height:84px;"></select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('token-modal')">Close</button>
+          <button type="submit" class="btn btn-primary">Generate Link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Direct Schedule Modal -->
+  <div class="modal-backdrop" id="direct-book-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Direct Schedule Interview</h3>
+        <button class="modal-close" onclick="closeModal('direct-book-modal')">&times;</button>
+      </div>
+      <form id="direct-book-form">
+        <div class="form-group">
+          <label for="db-cand">Candidate *</label>
+          <select id="db-cand" required></select>
+        </div>
+        <div class="form-group">
+          <label for="db-interviewer">Interviewer *</label>
+          <select id="db-interviewer" required></select>
+        </div>
+        <div class="form-group">
+          <label for="db-slot">Available Slot (IST) *</label>
+          <select id="db-slot" required></select>
+        </div>
+        <div class="form-group">
+          <label for="db-type">Interview Type</label>
+          <select id="db-type">
+            <option value="technical">Technical</option>
+            <option value="panel">Panel</option>
+            <option value="system_design">System Design</option>
+            <option value="screening">Screening</option>
+            <option value="final">Final</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('direct-book-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Schedule Interview</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Feedback Inspection Modal -->
+  <div class="modal-backdrop" id="feedback-view-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="fb-modal-title">Interview Feedback</h3>
+        <button class="modal-close" onclick="closeModal('feedback-view-modal')">&times;</button>
+      </div>
+      <div id="fb-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Reschedule Interview Modal -->
+  <div class="modal-backdrop" id="rec-reschedule-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Reschedule Interview</h3>
+        <button class="modal-close" onclick="closeModal('rec-reschedule-modal')">&times;</button>
+      </div>
+      <form id="rec-reschedule-form">
+        <input type="hidden" id="rr-interview-id" />
+        <div class="form-group">
+          <label for="rr-slot">Select New Available Slot (IST)</label>
+          <select id="rr-slot" required></select>
+        </div>
+        <div class="form-group">
+          <label for="rr-reason">Reason</label>
+          <input id="rr-reason" type="text" placeholder="Rescheduled by recruiter" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('rec-reschedule-modal')">Close</button>
+          <button type="submit" class="btn btn-primary">Confirm Reschedule</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js?v=3"></script>
+  <script src="../js/auth.js?v=3"></script>
+  <script src="../js/charts.js?v=3"></script>
+  <script src="../js/recruiter.js?v=3"></script>
+</body>
+</html>
