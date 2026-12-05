@@ -27,9 +27,10 @@ from app.schemas.dashboard import (
     StatusBoardColumnOut,
 )
 from app.utils.timezone import format_ist_iso, ist_date_time_to_utc, utc_now, utc_to_ist
+from app.services.panel_service import evaluate_panel_interview_conflicts
 
 
-def serialize_interview(interview: Interview) -> InterviewOut:
+def serialize_interview(interview: Interview, db: Optional[Session] = None) -> InterviewOut:
     start_ist_dt = utc_to_ist(interview.scheduled_start_utc)
     end_ist_dt = utc_to_ist(interview.scheduled_end_utc)
 
@@ -52,6 +53,7 @@ def serialize_interview(interview: Interview) -> InterviewOut:
                     title=p.interviewer.title,
                     is_lead=p.is_lead,
                     rsvp_status=p.rsvp_status,
+                    slot_id=p.slot_id,
                     has_submitted_feedback=p.interviewer_id in feedback_by_iv,
                 )
             )
@@ -62,6 +64,19 @@ def serialize_interview(interview: Interview) -> InterviewOut:
         interview.status == InterviewStatus.COMPLETED
         and feedback_count < expected_feedback_count
     )
+
+    needs_reschedule = False
+    conflict_details: list[str] = []
+    if (
+        db is not None
+        and len(participants_out) > 1
+        and interview.status in {InterviewStatus.SCHEDULED, InterviewStatus.RESCHEDULED}
+    ):
+        panel_status = evaluate_panel_interview_conflicts(db, interview)
+        needs_reschedule = panel_status.needs_reschedule
+        conflict_details = [
+            f"{u.interviewer_name}: {u.reason}" for u in panel_status.unavailable_interviewers
+        ]
 
     history_out = [
         RescheduleHistoryOut(
@@ -117,6 +132,8 @@ def serialize_interview(interview: Interview) -> InterviewOut:
         feedback_count=feedback_count,
         expected_feedback_count=expected_feedback_count,
         feedback_pending=feedback_pending,
+        needs_reschedule=needs_reschedule,
+        conflict_details=conflict_details,
         rescheduling_history=history_out,
     )
 
@@ -168,7 +185,7 @@ def get_dashboard_overview(
             or any(p.interviewer_id == interviewer_id for p in iv.participants)
         ]
 
-    serialized = [serialize_interview(iv) for iv in interviews]
+    serialized = [serialize_interview(iv, db=db) for iv in interviews]
     now = utc_now()
 
     cand_stmt = select(Candidate).where(Candidate.is_archived.is_(False))

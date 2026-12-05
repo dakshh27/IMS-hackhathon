@@ -12,6 +12,7 @@ from app.schemas.availability import (
     AvailabilityCreate,
     AvailabilityOut,
     AvailabilityUpdate,
+    BlockSlotRequest,
     SlotGenerateRequest,
     SlotOut,
 )
@@ -23,6 +24,7 @@ from app.services.availability_service import (
     generate_slots_for_interviewer,
     update_availability,
 )
+from app.services.panel_service import block_interviewer_time
 from app.utils.timezone import format_ist_iso, utc_now, utc_to_ist
 
 router = APIRouter(prefix="/api/availability", tags=["Availability"])
@@ -106,6 +108,7 @@ def _serialize_slot(slot: InterviewSlot) -> SlotOut:
         ),
         duration_minutes=slot.duration_minutes,
         status=slot.status,
+        block_reason=slot.block_reason,
     )
 
 
@@ -238,3 +241,32 @@ def regenerate_slots(
         else []
     )
     return [_serialize_slot(s) for s in loaded]
+
+
+@router.post("/block", response_model=SlotOut)
+def block_slot_or_time(
+    payload: BlockSlotRequest,
+    interviewer_id: Optional[int] = Query(default=None),
+    current_user: User = Depends(require_roles(UserRole.INTERVIEWER, UserRole.RECRUITER)),
+    db: Session = Depends(get_db),
+):
+    """Mark an interviewer's slot or time window as blocked/unavailable."""
+    target_id = _resolve_target_interviewer_id(db, current_user, interviewer_id)
+    blocked = block_interviewer_time(
+        db=db,
+        interviewer_id=target_id,
+        slot_id=payload.slot_id,
+        start_at_utc=payload.start_at_utc,
+        end_at_utc=payload.end_at_utc,
+        reason=payload.reason,
+    )
+    loaded = (
+        db.execute(
+            select(InterviewSlot)
+            .options(joinedload(InterviewSlot.interviewer).joinedload(Interviewer.user))
+            .where(InterviewSlot.id == blocked.id)
+        )
+        .unique()
+        .scalar_one()
+    )
+    return _serialize_slot(loaded)

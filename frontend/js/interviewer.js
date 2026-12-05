@@ -94,6 +94,8 @@ function renderInterviews() {
           </td>
           <td>
             ${statusBadge(iv.status)}
+            ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:4px;">Needs Reschedule (Panel Conflict)</div>` : ""}
+            ${iv.participants && iv.participants.length > 1 ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;">Panel: ${escapeHtml(iv.participants.map((p) => p.full_name).join(", "))}</div>` : ""}
             <div style="font-size:11px;margin-top:4px;">
               ${iSubmitted ? `<span class="badge badge-completed">My FB Submitted</span>` : iv.status !== "cancelled" ? `<span class="badge badge-rescheduled">My FB Pending</span>` : ""}
             </div>
@@ -106,6 +108,7 @@ function renderInterviews() {
               ${canSubmit ? `<button class="btn btn-primary btn-sm" onclick="openSubmitFeedback(${iv.id}, '${escapeHtml(iv.candidate_name)}')">Submit Feedback</button>` : ""}
               <button class="btn btn-secondary btn-sm" onclick="viewPeerFeedback(${iv.id})">View Feedback (${iv.feedback_count}/${iv.expected_feedback_count})</button>
               ${canComplete ? `<button class="btn btn-success btn-sm" onclick="markInterviewDone(${iv.id})">Mark Completed</button>` : ""}
+              ${iv.status === "scheduled" || iv.status === "rescheduled" ? `<button class="btn btn-danger btn-sm" onclick="markMyTimeUnavailable(${iv.id}, '${escapeHtml(iv.scheduled_start_utc)}', '${escapeHtml(iv.scheduled_end_utc)}', ${iv.participants && iv.participants.length > 1 ? "true" : "false"})">Mark Unavailable</button>` : ""}
               <button class="btn btn-secondary btn-sm" onclick="downloadIvIcs(${iv.id})">.ics</button>
             </div>
           </td>
@@ -166,12 +169,13 @@ function renderCalendar() {
           ${byDate[d]
             .map(
               (s) => `
-            <div class="slot-btn ${s.status === "booked" ? "booked" : ""}" style="cursor:default;">
+            <div class="slot-btn ${s.status === "booked" || s.status === "blocked" ? "booked" : ""}" style="cursor:default;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong style="font-size:12px;">${escapeHtml(s.time_range_ist)}</strong>
-                <span class="badge ${s.status === "available" ? "badge-scheduled" : "badge-new"}">${escapeHtml(s.status)}</span>
+                <span class="badge ${s.status === "available" ? "badge-scheduled" : s.status === "blocked" ? "badge-danger" : "badge-new"}">${escapeHtml(s.status)}</span>
               </div>
-              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${s.duration_minutes} minutes</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${s.duration_minutes} minutes${s.block_reason ? ` • ${escapeHtml(s.block_reason)}` : ""}</div>
+              ${s.status === "available" ? `<button type="button" class="btn btn-danger btn-sm" style="margin-top:6px;padding:2px 6px;font-size:11px;" onclick="blockMySlot(${s.id})">Mark Unavailable</button>` : ""}
             </div>
           `
             )
@@ -399,6 +403,43 @@ window.downloadIvIcs = async (interviewId) => {
     await downloadWithAuth(`/api/interviews/${interviewId}/ics`, `interview_${interviewId}.ics`);
   } catch (err) {
     showToast(err.message, "error");
+  }
+};
+
+window.blockMySlot = async (slotId) => {
+  const reason = prompt("Reason for unavailability:", "Unavailable due to another meeting");
+  if (reason === null) return;
+  try {
+    await apiFetch("/api/availability/block", {
+      method: "POST",
+      body: JSON.stringify({ slot_id: slotId, reason }),
+    });
+    showToast("Time slot marked unavailable (blocked).", "success");
+    await reloadAll();
+  } catch (err) {
+    showToast(err.message || "Failed to block slot", "error");
+  }
+};
+
+window.markMyTimeUnavailable = async (interviewId, startUtc, endUtc, isPanel) => {
+  const reason = prompt("Why are you unavailable at this scheduled interview time?", "Urgent conflict / another meeting");
+  if (reason === null) return;
+  try {
+    if (isPanel && currentUser && currentUser.interviewer_id) {
+      await apiFetch(`/api/panel-interviews/${interviewId}/mark-unavailable`, {
+        method: "POST",
+        body: JSON.stringify({ interviewer_id: currentUser.interviewer_id, reason }),
+      });
+    } else {
+      await apiFetch("/api/availability/block", {
+        method: "POST",
+        body: JSON.stringify({ start_at_utc: startUtc, end_at_utc: endUtc, reason }),
+      });
+    }
+    showToast("Marked unavailable. Recruiter notified that this panel needs rescheduling.", "warning");
+    await reloadAll();
+  } catch (err) {
+    showToast(err.message || "Failed to mark unavailable", "error");
   }
 };
 

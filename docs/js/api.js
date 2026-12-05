@@ -3,6 +3,7 @@
 const IF_TOKEN_KEY = "interviewflow_token";
 const IF_USER_KEY = "interviewflow_user";
 const IF_API_KEY = "interviewflow_api_base";
+const DEFAULT_PUBLIC_API = "https://e5391570f2c621.app.lhr.life";
 
 (function initApiParam() {
   const params = new URLSearchParams(window.location.search);
@@ -15,6 +16,7 @@ const IF_API_KEY = "interviewflow_api_base";
 function getApiBase() {
   const saved = localStorage.getItem(IF_API_KEY);
   if (saved) return saved.replace(/\/+$/, "");
+  if (window.location.hostname.endsWith("github.io")) return DEFAULT_PUBLIC_API;
   if (window.location.protocol === "file:") return "http://localhost:8000";
   return "";
 }

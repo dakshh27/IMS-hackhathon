@@ -1,14 +1,12 @@
 /* Candidate Self-Service Booking Page Logic */
 
-const urlParams = new URLSearchParams(window.location.search);
 const pathParts = window.location.pathname.split("/").filter(Boolean);
-const lastSeg = pathParts[pathParts.length - 1] || "";
-const bookingToken = urlParams.get("token") || (lastSeg !== "book.html" ? lastSeg : "demo-book-meera-frontend");
+const bookingToken = new URLSearchParams(window.location.search).get("token") || pathParts[pathParts.length - 1];
 
 let pageContext = null;
-let selectedSlotId = null;
+let selectedSlotObj = null;
 let selectedDate = null;
-let rescheduleSlotId = null;
+let rescheduleSlotObj = null;
 let rescheduleDate = null;
 
 async function loadBookingContext() {
@@ -86,7 +84,7 @@ function renderSlotSelector() {
   const datePillsEl = document.getElementById("date-pills");
   const slotsContainer = document.getElementById("slots-container");
   const confirmBtn = document.getElementById("confirm-booking-btn");
-  confirmBtn.disabled = !selectedSlotId;
+  confirmBtn.disabled = !selectedSlotObj;
 
   if (slots.length === 0) {
     datePillsEl.innerHTML = "";
@@ -110,7 +108,7 @@ function renderSlotSelector() {
   datePillsEl.querySelectorAll(".date-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedDate = btn.getAttribute("data-date");
-      selectedSlotId = null;
+      selectedSlotObj = null;
       renderSlotSelector();
     });
   });
@@ -119,9 +117,9 @@ function renderSlotSelector() {
   slotsContainer.innerHTML = daySlots
     .map(
       (s) => `
-      <button type="button" class="slot-btn ${s.slot_id === selectedSlotId ? "selected" : ""}" data-slot-id="${s.slot_id}">
+      <button type="button" class="slot-btn ${selectedSlotObj && selectedSlotObj.start_at_utc === s.start_at_utc ? "selected" : ""}" data-start-utc="${escapeHtml(s.start_at_utc)}">
         <div style="font-weight:700;font-size:13px;">${escapeHtml(s.time_range_ist)}</div>
-        <div style="font-size:11px;opacity:.82;margin-top:3px;">${s.duration_minutes} min • ${escapeHtml(s.interviewer_name)}</div>
+        <div style="font-size:11px;opacity:.82;margin-top:3px;">${s.duration_minutes} min • ${escapeHtml(s.is_panel_common && s.panel_interviewer_names ? `All ${s.panel_interviewer_names.length} Panelists` : s.interviewer_name)}</div>
       </button>
     `
     )
@@ -129,7 +127,8 @@ function renderSlotSelector() {
 
   slotsContainer.querySelectorAll(".slot-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      selectedSlotId = Number(btn.getAttribute("data-slot-id"));
+      const startUtc = btn.getAttribute("data-start-utc");
+      selectedSlotObj = daySlots.find((item) => item.start_at_utc === startUtc) || null;
       renderSlotSelector();
     });
   });
@@ -193,15 +192,16 @@ function renderRescheduleModalSlots() {
   pillsEl.querySelectorAll(".date-pill").forEach((b) => {
     b.addEventListener("click", () => {
       rescheduleDate = b.getAttribute("data-date");
-      rescheduleSlotId = null;
+      rescheduleSlotObj = null;
       renderRescheduleModalSlots();
     });
   });
 
-  slotsEl.innerHTML = (grouped[rescheduleDate] || [])
+  const resDaySlots = grouped[rescheduleDate] || [];
+  slotsEl.innerHTML = resDaySlots
     .map(
       (s) => `
-      <button type="button" class="slot-btn ${s.slot_id === rescheduleSlotId ? "selected" : ""}" data-slot-id="${s.slot_id}">
+      <button type="button" class="slot-btn ${rescheduleSlotObj && rescheduleSlotObj.start_at_utc === s.start_at_utc ? "selected" : ""}" data-start-utc="${escapeHtml(s.start_at_utc)}">
         <div style="font-weight:700;font-size:13px;">${escapeHtml(s.time_range_ist)}</div>
         <div style="font-size:11px;opacity:.82;">${s.duration_minutes} min</div>
       </button>
@@ -211,19 +211,20 @@ function renderRescheduleModalSlots() {
 
   slotsEl.querySelectorAll(".slot-btn").forEach((b) => {
     b.addEventListener("click", () => {
-      rescheduleSlotId = Number(b.getAttribute("data-slot-id"));
+      const startUtc = b.getAttribute("data-start-utc");
+      rescheduleSlotObj = resDaySlots.find((item) => item.start_at_utc === startUtc) || null;
       renderRescheduleModalSlots();
     });
   });
 }
 
 document.getElementById("refresh-slots-btn").addEventListener("click", () => {
-  selectedSlotId = null;
+  selectedSlotObj = null;
   loadBookingContext();
 });
 
 document.getElementById("confirm-booking-btn").addEventListener("click", async () => {
-  if (!selectedSlotId) return;
+  if (!selectedSlotObj) return;
   const btn = document.getElementById("confirm-booking-btn");
   const conflictBox = document.getElementById("slot-conflict-alert");
   conflictBox.style.display = "none";
@@ -238,7 +239,11 @@ document.getElementById("confirm-booking-btn").addEventListener("click", async (
         method: "POST",
         skipAuth: true,
         skipAuthRedirect: true,
-        body: JSON.stringify({ slot_id: selectedSlotId, notes }),
+        body: JSON.stringify({
+          slot_id: selectedSlotObj.slot_id || null,
+          start_at_utc: selectedSlotObj.start_at_utc,
+          notes,
+        }),
       }
     );
     showToast("Interview confirmed! Calendar invite sent.", "success");
@@ -257,13 +262,13 @@ document.getElementById("confirm-booking-btn").addEventListener("click", async (
 });
 
 document.getElementById("open-reschedule-btn").addEventListener("click", () => {
-  rescheduleSlotId = null;
+  rescheduleSlotObj = null;
   renderRescheduleModalSlots();
   openModal("reschedule-modal");
 });
 
 document.getElementById("submit-reschedule-btn").addEventListener("click", async () => {
-  if (!rescheduleSlotId) return;
+  if (!rescheduleSlotObj) return;
   const btn = document.getElementById("submit-reschedule-btn");
   btn.disabled = true;
   btn.textContent = "Updating...";
@@ -273,7 +278,11 @@ document.getElementById("submit-reschedule-btn").addEventListener("click", async
       method: "POST",
       skipAuth: true,
       skipAuthRedirect: true,
-      body: JSON.stringify({ new_slot_id: rescheduleSlotId, reason }),
+      body: JSON.stringify({
+        new_slot_id: rescheduleSlotObj.slot_id || null,
+        new_start_at_utc: rescheduleSlotObj.start_at_utc,
+        reason,
+      }),
     });
     closeModal("reschedule-modal");
     showToast("Interview rescheduled! Updated .ics invite sent.", "success");

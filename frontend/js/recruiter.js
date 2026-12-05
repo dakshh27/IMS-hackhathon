@@ -12,7 +12,14 @@ async function initRecruiterDashboard() {
   if (!user) return;
 
   bindEvents();
-  await Promise.allSettled([loadMeta(), loadOverview(), loadCandidates(), loadAnalytics(), loadNotifications()]);
+  await Promise.allSettled([
+    loadMeta(),
+    loadOverview(),
+    loadCandidates(),
+    loadAnalytics(),
+    loadNotifications(),
+    loadPanelInterviews(),
+  ]);
 }
 
 async function loadMeta() {
@@ -53,6 +60,19 @@ async function loadMeta() {
   tokIv.innerHTML = ivOpts;
   tokPanel.innerHTML = ivOpts;
   dbIv.innerHTML = ivOpts;
+
+  const panelSelectIds = ["panel-iv-1", "panel-iv-2", "panel-iv-3"];
+  panelSelectIds.forEach((selId, idx) => {
+    const el = document.getElementById(selId);
+    if (!el) return;
+    el.innerHTML = interviewers
+      .map((i) => `<option value="${i.id}">${escapeHtml(i.full_name)} — ${escapeHtml(i.title)}</option>`)
+      .join("");
+    if (interviewers[idx]) {
+      el.value = String(interviewers[idx].id);
+    }
+  });
+  await loadThreeInterviewerCalendars();
 }
 
 function buildOverviewQuery() {
@@ -122,11 +142,12 @@ function renderStatusBoard(board) {
             : col.items
                 .map(
                   (iv) => `
-                <div class="board-card ${iv.feedback_pending ? "missing-feedback" : ""}">
+                <div class="board-card ${iv.feedback_pending || iv.needs_reschedule ? "missing-feedback" : ""}">
                   <div class="board-card-title">${escapeHtml(iv.candidate_name)}</div>
                   <div class="board-card-meta">${escapeHtml(iv.job_role_title)}</div>
                   <div class="board-card-meta">${escapeHtml(formatDateIST(iv.date_ist))} • ${escapeHtml(iv.time_range_ist)}</div>
-                  <div class="board-card-meta">Interviewer: ${escapeHtml(iv.primary_interviewer_name)}</div>
+                  <div class="board-card-meta">${iv.participants && iv.participants.length > 1 ? `Panel (${iv.participants.length} interviewers)` : `Interviewer: ${escapeHtml(iv.primary_interviewer_name)}`}</div>
+                  ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:6px;">Needs Reschedule (Interviewer Conflict)</div>` : ""}
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
                     ${statusBadge(iv.status)}
                     <button class="btn btn-secondary btn-sm" onclick="viewInterviewFeedback(${iv.id})">
@@ -172,6 +193,7 @@ function renderInterviewsTable(interviews) {
           </td>
           <td>
             ${statusBadge(iv.status)}
+            ${iv.needs_reschedule ? `<div class="badge badge-danger" style="margin-top:4px;">Needs Reschedule</div>` : ""}
             ${iv.feedback_pending ? `<div class="badge badge-rescheduled" style="margin-top:4px;">Missing Feedback</div>` : ""}
           </td>
           <td>
@@ -181,7 +203,7 @@ function renderInterviewsTable(interviews) {
           </td>
           <td>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${canModify ? `<button class="btn btn-secondary btn-sm" onclick="openRecReschedule(${iv.id}, ${iv.primary_interviewer_id})">Reschedule</button>` : ""}
+              ${canModify ? `<button class="btn btn-secondary btn-sm" onclick="${iv.participants && iv.participants.length > 1 ? `openPanelRescheduleModal(${iv.id})` : `openRecReschedule(${iv.id}, ${iv.primary_interviewer_id})`}">Reschedule</button>` : ""}
               ${canModify ? `<button class="btn btn-success btn-sm" onclick="markCompleted(${iv.id})">Mark Done</button>` : ""}
               ${canModify ? `<button class="btn btn-danger btn-sm" onclick="cancelInterviewRec(${iv.id})">Cancel</button>` : ""}
               <button class="btn btn-secondary btn-sm" onclick="downloadIcs(${iv.id})">.ics</button>
@@ -228,10 +250,21 @@ async function loadCandidates() {
   }
 
   const dbCand = document.getElementById("db-cand");
-  dbCand.innerHTML = allCandidates
-    .filter((c) => !c.is_archived)
+  const activeList = allCandidates.filter((c) => !c.is_archived);
+  dbCand.innerHTML = activeList
     .map((c) => `<option value="${c.id}">${escapeHtml(c.full_name)} (${escapeHtml(c.job_role_title || "")})</option>`)
     .join("");
+
+  const panelCandSel = document.getElementById("panel-cand-id");
+  if (panelCandSel) {
+    const prev = panelCandSel.value;
+    panelCandSel.innerHTML = activeList
+      .map((c) => `<option value="${c.id}">${escapeHtml(c.full_name)} (${escapeHtml(c.job_role_title || "Candidate")})</option>`)
+      .join("");
+    if (prev && activeList.some((c) => String(c.id) === String(prev))) {
+      panelCandSel.value = prev;
+    }
+  }
 
   const tbody = document.getElementById("candidates-tbody");
   if (!candidatesCache.length) {
@@ -254,7 +287,7 @@ async function loadCandidates() {
           ${
             c.latest_booking_token
               ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                   <a href="/book/${escapeHtml(c.latest_booking_token)}" target="_blank" class="btn btn-secondary btn-sm">Open Link</a>
+                   <a href="${escapeHtml(buildBookingUrl(c.latest_booking_token))}" target="_blank" class="btn btn-secondary btn-sm">Open Link</a>
                    <button class="btn btn-secondary btn-sm" onclick="copyBookingLink('${escapeHtml(c.latest_booking_token)}')">Copy</button>
                  </div>`
               : `<span style="color:var(--text-muted);font-size:12px;">Not generated</span>`
@@ -617,6 +650,49 @@ function bindEvents() {
       btn.textContent = "Send Test Email";
     }
   });
+
+  document.getElementById("panel-demo-setup-btn")?.addEventListener("click", setupPanelDemo);
+  document.getElementById("check-panel-slots-btn")?.addEventListener("click", () => {
+    checkPanelCommonSlots();
+    loadThreeInterviewerCalendars();
+  });
+  document.getElementById("create-panel-invite-btn")?.addEventListener("click", createPanelInvite);
+  document.getElementById("refresh-panels-btn")?.addEventListener("click", () => {
+    loadPanelInterviews();
+    loadThreeInterviewerCalendars();
+  });
+  document.getElementById("refresh-three-cal-btn")?.addEventListener("click", loadThreeInterviewerCalendars);
+  ["panel-iv-1", "panel-iv-2", "panel-iv-3"].forEach((selId) => {
+    document.getElementById(selId)?.addEventListener("change", loadThreeInterviewerCalendars);
+  });
+
+  document.getElementById("panel-reschedule-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ivId = document.getElementById("pr-interview-id").value;
+    const newStartUtc = document.getElementById("pr-slot").value;
+    const reason = document.getElementById("pr-reason").value.trim() || "Panel rescheduled due to interviewer unavailability";
+    if (!newStartUtc) {
+      showToast("Please select a valid common slot across all panelists.", "error");
+      return;
+    }
+    const btn = document.getElementById("pr-submit-btn");
+    btn.disabled = true;
+    btn.textContent = "Rescheduling...";
+    try {
+      await apiFetch(`/api/panel-interviews/${ivId}/reschedule`, {
+        method: "POST",
+        body: JSON.stringify({ new_start_at_utc: newStartUtc, reason }),
+      });
+      closeModal("panel-reschedule-modal");
+      showToast("Panel rescheduled! Old slot released and updated .ics sent to all 4 participants.", "success");
+      await Promise.all([loadPanelInterviews(), loadOverview(), loadNotifications(), loadMeta(), loadThreeInterviewerCalendars()]);
+    } catch (err) {
+      showToast(err.message || "Panel reschedule failed", "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Reschedule Panel & Update All 4 Invites";
+    }
+  });
 }
 
 async function loadDirectBookSlots() {
@@ -694,8 +770,15 @@ window.openTokenModal = (id) => {
   openModal("token-modal");
 };
 
+function buildBookingUrl(token) {
+  if (window.location.hostname.endsWith("github.io") || window.location.protocol === "file:") {
+    return new URL(`book.html?token=${encodeURIComponent(token)}`, window.location.href).href;
+  }
+  return `${window.location.origin}/book/${encodeURIComponent(token)}`;
+}
+
 window.copyBookingLink = async (token) => {
-  const fullUrl = `${window.location.origin}/book/${token}`;
+  const fullUrl = buildBookingUrl(token);
   try {
     await navigator.clipboard.writeText(fullUrl);
     showToast(`Copied booking link: ${fullUrl}`, "success");
@@ -788,5 +871,367 @@ window.downloadIcs = async (interviewId) => {
     showToast(err.message, "error");
   }
 };
+
+function getSelectedPanelInterviewerIds() {
+  return ["panel-iv-1", "panel-iv-2", "panel-iv-3"]
+    .map((id) => Number(document.getElementById(id)?.value))
+    .filter((v, i, arr) => v && arr.indexOf(v) === i);
+}
+
+async function setupPanelDemo() {
+  const btn = document.getElementById("panel-demo-setup-btn");
+  btn.disabled = true;
+  btn.textContent = "Setting up Demo...";
+  try {
+    const res = await apiFetch("/api/panel-interviews/demo-setup", { method: "POST" });
+    await Promise.all([loadMeta(), loadCandidates(), loadOverview(), loadPanelInterviews()]);
+    document.getElementById("panel-cand-id").value = String(res.candidate_id);
+    document.getElementById("panel-duration").value = String(res.duration_minutes || 60);
+    ["panel-iv-1", "panel-iv-2", "panel-iv-3"].forEach((elId, idx) => {
+      if (res.interviewer_ids[idx]) {
+        document.getElementById(elId).value = String(res.interviewer_ids[idx]);
+      }
+    });
+
+    const banner = document.getElementById("panel-demo-banner");
+    const fullUrl = buildBookingUrl(res.booking_token);
+    banner.style.display = "block";
+    banner.innerHTML = `
+      <strong>Demo Ready:</strong> Candidate <strong>${escapeHtml(res.candidate_name)}</strong> (${escapeHtml(res.candidate_email)}) &bull;
+      Panelists: <strong>${escapeHtml(res.interviewer_names.join(" + "))}</strong> &bull;
+      Common Slots Found: <strong>${res.common_slots_count}</strong>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <a href="${escapeHtml(fullUrl)}" target="_blank" class="btn btn-primary btn-sm">Open Candidate Booking Page</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyBookingLink('${escapeHtml(res.booking_token)}')">Copy Booking Link</button>
+        <code style="font-size:12px;">${escapeHtml(fullUrl)}</code>
+      </div>
+    `;
+    showToast("Repeatable 3-interviewer panel demo prepared!", "success");
+    await Promise.all([checkPanelCommonSlots(), loadThreeInterviewerCalendars()]);
+  } catch (err) {
+    showToast(err.message || "Failed to setup panel demo", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Setup / Reset Demo (Rahul + 3 Panelists)";
+  }
+}
+
+async function checkPanelCommonSlots() {
+  const ivIds = getSelectedPanelInterviewerIds();
+  const wrap = document.getElementById("panel-common-slots-wrap");
+  if (ivIds.length < 2) {
+    showToast("Select at least 2 distinct interviewers (3 recommended for panel).", "error");
+    return;
+  }
+  const duration = Number(document.getElementById("panel-duration").value || 60);
+  wrap.innerHTML = `<div style="font-size:13px;color:var(--text-muted);">Computing common availability across ${ivIds.length} interviewers...</div>`;
+  try {
+    const slots = await apiFetch(
+      `/api/panel-interviews/common-slots?interviewer_ids=${ivIds.join(",")}&duration_minutes=${duration}&days_ahead=14`
+    );
+    if (!slots.length) {
+      wrap.innerHTML = `<div class="alert alert-warning">No common ${duration}-minute slots found where all ${ivIds.length} interviewers are simultaneously free.</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--text-secondary);">
+        Common Available Slots (${slots.length} slot${slots.length === 1 ? "" : "s"} free across all ${ivIds.length} interviewers — click to Direct Book):
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;">
+        ${slots
+          .map(
+            (s) => `
+          <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#fff;">
+            <div style="font-weight:700;font-size:13px;">${escapeHtml(formatDateIST(s.date_ist))}</div>
+            <div style="font-size:12px;color:var(--text-secondary);margin:2px 0 6px;">${escapeHtml(s.time_range_ist)} (${s.duration_minutes}m)</div>
+            <button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="bookPanelSlotDirect('${escapeHtml(s.start_at_utc)}')">
+              Book This Panel Slot
+            </button>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+  } catch (err) {
+    wrap.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message || "Error loading common slots")}</div>`;
+  }
+}
+
+window.bookPanelSlotDirect = async (startAtUtc) => {
+  const candidateId = Number(document.getElementById("panel-cand-id").value);
+  const ivIds = getSelectedPanelInterviewerIds();
+  const duration = Number(document.getElementById("panel-duration").value || 60);
+  if (!candidateId || ivIds.length < 2) {
+    showToast("Select a candidate and distinct interviewers first.", "error");
+    return;
+  }
+  try {
+    await apiFetch("/api/panel-interviews/book", {
+      method: "POST",
+      body: JSON.stringify({
+        candidate_id: candidateId,
+        interviewer_ids: ivIds,
+        start_at_utc: startAtUtc,
+        duration_minutes: duration,
+        interview_type: "panel",
+      }),
+    });
+    showToast("Panel interview confirmed! All 3 interviewer calendars reserved and 4 .ics emails sent.", "success");
+    await Promise.all([checkPanelCommonSlots(), loadPanelInterviews(), loadOverview(), loadNotifications(), loadMeta(), loadThreeInterviewerCalendars()]);
+  } catch (err) {
+    showToast(err.message || "Failed to book panel slot", "error");
+  }
+};
+
+async function createPanelInvite() {
+  const candidateId = Number(document.getElementById("panel-cand-id").value);
+  const ivIds = getSelectedPanelInterviewerIds();
+  const duration = Number(document.getElementById("panel-duration").value || 60);
+  if (!candidateId || ivIds.length < 2) {
+    showToast("Select a candidate and at least 2 distinct interviewers.", "error");
+    return;
+  }
+  try {
+    const res = await apiFetch("/api/panel-interviews/invite", {
+      method: "POST",
+      body: JSON.stringify({
+        candidate_id: candidateId,
+        interviewer_ids: ivIds,
+        duration_minutes: duration,
+        interview_type: "panel",
+      }),
+    });
+    const box = document.getElementById("panel-invite-result");
+    const url = buildBookingUrl(res.token);
+    box.style.display = "block";
+    box.innerHTML = `
+      <strong>Candidate Panel Link Ready:</strong>
+      <a href="${escapeHtml(url)}" target="_blank">${escapeHtml(url)}</a>
+      <button type="button" class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="copyBookingLink('${escapeHtml(res.token)}')">Copy</button>
+    `;
+    await loadCandidates();
+  } catch (err) {
+    showToast(err.message || "Failed to create panel booking link", "error");
+  }
+}
+
+async function loadPanelInterviews() {
+  const tbody = document.getElementById("panel-interviews-tbody");
+  if (!tbody) return;
+  try {
+    const panels = await apiFetch("/api/panel-interviews");
+    if (!panels.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No panel interviews yet. Click "Setup / Reset Demo" or create a panel interview above.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = panels
+      .map((iv) => {
+        const isActive = iv.status === "scheduled" || iv.status === "rescheduled";
+        const conflictMap = {};
+        (iv.conflict_details || []).forEach((c) => {
+          conflictMap[c.interviewer_id] = c.reason;
+        });
+        const participantHtml = (iv.participants || [])
+          .map((p) => {
+            const cReason = conflictMap[p.interviewer_id];
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;">
+                <span>
+                  <strong>${escapeHtml(p.full_name)}</strong>
+                  ${
+                    cReason
+                      ? `<span class="badge badge-danger" style="margin-left:4px;">Unavailable</span>`
+                      : `<span class="badge badge-completed" style="margin-left:4px;">Available</span>`
+                  }
+                </span>
+                ${
+                  isActive && !cReason
+                    ? `<button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;font-size:11px;" onclick="markPanelUnavailable(${iv.id}, ${p.interviewer_id}, '${escapeHtml(p.full_name)}')">Mark Unavailable</button>`
+                    : ""
+                }
+              </div>
+              ${cReason ? `<div style="font-size:11px;color:var(--danger);margin-bottom:4px;">${escapeHtml(cReason)}</div>` : ""}
+            `;
+          })
+          .join("");
+
+        return `
+          <tr>
+            <td>
+              <strong>#${iv.id} • ${escapeHtml(iv.candidate_name)}</strong>
+              <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(iv.job_role_title)} • ${iv.duration_minutes}m</div>
+              <div style="margin-top:4px;">${statusBadge(iv.status)}</div>
+            </td>
+            <td>${participantHtml}</td>
+            <td>
+              <strong>${escapeHtml(formatDateIST(iv.date_ist))}</strong>
+              <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(iv.time_range_ist)}</div>
+            </td>
+            <td>
+              ${
+                iv.needs_reschedule
+                  ? `<span class="badge badge-danger">Conflict Detected — Needs Reschedule</span>
+                     <div style="font-size:11px;color:var(--danger);margin-top:4px;">Cannot proceed with missing panelist.</div>`
+                  : `<span class="badge badge-completed">All ${iv.participants.length} Panelists Confirmed</span>`
+              }
+            </td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${
+                  isActive
+                    ? `<button type="button" class="btn ${iv.needs_reschedule ? "btn-primary" : "btn-secondary"} btn-sm" onclick="openPanelRescheduleModal(${iv.id})">Find Common Slot &amp; Reschedule</button>`
+                    : ""
+                }
+                <button type="button" class="btn btn-secondary btn-sm" onclick="downloadIcs(${iv.id})">.ics</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(err.message || "Failed to load panel interviews")}</td></tr>`;
+  }
+}
+
+window.markPanelUnavailable = async (interviewId, interviewerId, interviewerName) => {
+  const reason = prompt(`Why is ${interviewerName} unavailable at this scheduled slot?`, "Urgent client conflict / another meeting");
+  if (reason === null) return;
+  try {
+    const res = await apiFetch(`/api/panel-interviews/${interviewId}/mark-unavailable`, {
+      method: "POST",
+      body: JSON.stringify({ interviewer_id: interviewerId, reason }),
+    });
+    showToast(`${interviewerName} marked unavailable. Conflict detected: panel requires rescheduling.`, "warning");
+    await Promise.all([loadPanelInterviews(), loadOverview(), loadMeta(), loadThreeInterviewerCalendars()]);
+    if (res.needs_reschedule) {
+      await openPanelRescheduleModal(interviewId);
+    }
+  } catch (err) {
+    showToast(err.message || "Failed to mark interviewer unavailable", "error");
+  }
+};
+
+window.openPanelRescheduleModal = async (interviewId) => {
+  try {
+    const [statusInfo, commonSlots] = await Promise.all([
+      apiFetch(`/api/panel-interviews/${interviewId}/status`),
+      apiFetch(`/api/panel-interviews/${interviewId}/common-slots?days_ahead=14`),
+    ]);
+    document.getElementById("pr-interview-id").value = String(interviewId);
+    document.getElementById("pr-modal-title").textContent = `Reschedule Panel #${interviewId}`;
+
+    const summaryEl = document.getElementById("pr-conflict-summary");
+    if (statusInfo.needs_reschedule) {
+      summaryEl.innerHTML = `
+        <div class="alert alert-danger">
+          <strong>Conflict Detected:</strong>
+          ${statusInfo.unavailable_interviewers
+            .map((c) => `<div>&bull; <strong>${escapeHtml(c.interviewer_name)}</strong>: ${escapeHtml(c.reason)}</div>`)
+            .join("")}
+        </div>
+      `;
+    } else {
+      summaryEl.innerHTML = `<div class="alert alert-info">All panelists are currently available; you can still move the panel to another common free slot.</div>`;
+    }
+
+    const sel = document.getElementById("pr-slot");
+    const submitBtn = document.getElementById("pr-submit-btn");
+    if (!commonSlots.length) {
+      sel.innerHTML = `<option value="">No new common slots free for all panelists right now</option>`;
+      submitBtn.disabled = true;
+    } else {
+      sel.innerHTML = commonSlots
+        .map(
+          (s) =>
+            `<option value="${escapeHtml(s.start_at_utc)}">${escapeHtml(formatDateIST(s.date_ist))} • ${escapeHtml(s.time_range_ist)} (${s.duration_minutes}m • All ${s.interviewer_names.length} free)</option>`
+        )
+        .join("");
+      submitBtn.disabled = false;
+    }
+    openModal("panel-reschedule-modal");
+  } catch (err) {
+    showToast(err.message || "Failed to load panel reschedule details", "error");
+  }
+};
+
+async function loadThreeInterviewerCalendars() {
+  const grid = document.getElementById("panel-three-calendars-grid");
+  if (!grid) return;
+  const ivIds = getSelectedPanelInterviewerIds();
+  if (!ivIds.length) {
+    grid.innerHTML = `<div class="empty-state">Select 3 interviewers above to inspect their calendars.</div>`;
+    return;
+  }
+  try {
+    const slotLists = await Promise.all(
+      ivIds.map((id) => apiFetch(`/api/availability/slots?interviewer_id=${id}`))
+    );
+    grid.innerHTML = ivIds
+      .map((id, idx) => {
+        const ivMeta = interviewersCache.find((x) => x.id === id);
+        const name = ivMeta ? ivMeta.full_name : `Interviewer #${id}`;
+        const title = ivMeta ? ivMeta.title : "";
+        const slots = (slotLists[idx] || []).slice(0, 14);
+        const byDate = {};
+        slots.forEach((s) => {
+          if (!byDate[s.date_ist]) byDate[s.date_ist] = [];
+          byDate[s.date_ist].push(s);
+        });
+        const dates = Object.keys(byDate).sort();
+        const bodyHtml = !dates.length
+          ? `<div style="font-size:12px;color:var(--text-muted);padding:10px 0;">No upcoming slots.</div>`
+          : dates
+              .map(
+                (d) => `
+              <div style="margin-bottom:8px;">
+                <div style="font-size:11px;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">${escapeHtml(formatDateIST(d))}</div>
+                ${byDate[d]
+                  .map((s) => {
+                    const bg =
+                      s.status === "booked"
+                        ? "#e0e7ff"
+                        : s.status === "blocked"
+                        ? "#fee2e2"
+                        : "#ecfdf5";
+                    const fg =
+                      s.status === "booked"
+                        ? "#3730a3"
+                        : s.status === "blocked"
+                        ? "#991b1b"
+                        : "#065f46";
+                    const label =
+                      s.status === "booked"
+                        ? "BOOKED"
+                        : s.status === "blocked"
+                        ? "BLOCKED"
+                        : "FREE";
+                    return `
+                      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;background:${bg};color:${fg};font-size:11px;margin-bottom:4px;">
+                        <span><strong>${escapeHtml(s.time_range_ist)}</strong> (${s.duration_minutes}m)${s.block_reason ? ` • ${escapeHtml(s.block_reason)}` : ""}</span>
+                        <span style="font-weight:700;">${label}</span>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            `
+              )
+              .join("");
+
+        return `
+          <div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:#fff;">
+            <div style="font-weight:700;font-size:14px;">${escapeHtml(name)}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">${escapeHtml(title)}</div>
+            ${bodyHtml}
+          </div>
+        `;
+      })
+      .join("");
+  } catch (err) {
+    grid.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message || "Failed to load calendars")}</div>`;
+  }
+}
 
 initRecruiterDashboard();

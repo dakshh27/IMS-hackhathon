@@ -121,7 +121,7 @@ def list_interviews(
         cand_id = current_user.candidate_profile.id if current_user.candidate_profile else -1
         interviews = [i for i in interviews if i.candidate_id == cand_id]
 
-    return [serialize_interview(i) for i in interviews]
+    return [serialize_interview(i, db=db) for i in interviews]
 
 
 @router.get("/{interview_id}", response_model=InterviewOut)
@@ -132,7 +132,7 @@ def get_interview(
 ):
     iv = _load_interview_or_404(db, interview_id)
     _assert_can_access_interview(current_user, iv)
-    return serialize_interview(iv)
+    return serialize_interview(iv, db=db)
 
 
 @router.post("", response_model=InterviewOut, status_code=status.HTTP_201_CREATED)
@@ -145,11 +145,12 @@ def create_direct_interview(
         db=db,
         candidate_id=payload.candidate_id,
         slot_id=payload.slot_id,
+        start_at_utc=payload.start_at_utc,
         panel_interviewer_ids=payload.panel_interviewer_ids,
         interview_type=payload.interview_type,
         notes=payload.notes,
     )
-    return serialize_interview(iv)
+    return serialize_interview(iv, db=db)
 
 
 @router.post("/{interview_id}/reschedule", response_model=InterviewOut)
@@ -168,11 +169,12 @@ def reschedule_existing_interview(
         db=db,
         interview_id=interview_id,
         new_slot_id=payload.new_slot_id,
+        new_start_at_utc=payload.new_start_at_utc,
         changed_by_user_id=current_user.id,
         changed_by_role=current_user.role.value,
         reason=payload.reason,
     )
-    return serialize_interview(updated)
+    return serialize_interview(updated, db=db)
 
 
 @router.post("/{interview_id}/cancel", response_model=InterviewOut)

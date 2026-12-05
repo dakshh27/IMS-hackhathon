@@ -10,6 +10,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.database import SessionLocal  # noqa: E402
 from app.seed import seed_database  # noqa: E402
+from app.services.panel_service import setup_panel_demo_scenario  # noqa: E402
 
 
 def main() -> None:
@@ -19,12 +20,20 @@ def main() -> None:
         action="store_true",
         help="Clear all existing rows before reloading sample data",
     )
+    parser.add_argument(
+        "--panel-demo",
+        action="store_true",
+        help="Set up or reset the repeatable 3-interviewer panel interview demo scenario",
+    )
     args = parser.parse_args()
 
     db = SessionLocal()
     try:
         result = seed_database(db, reset=args.reset)
         print("Sample data operation complete:", result)
+        if args.panel_demo:
+            demo = setup_panel_demo_scenario(db)
+            print("Panel demo ready:", demo)
     finally:
         db.close()
 

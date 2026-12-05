@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.database import SessionLocal, engine
 from app.models import Base
-from app.routers import auth, availability, booking, candidates, dashboard, feedback, interviews
+from app.routers import auth, availability, booking, candidates, dashboard, feedback, interviews, panel
 from app.scheduler.reminder_scheduler import start_scheduler, stop_scheduler
 from app.seed import seed_database
 
@@ -69,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(interviews.router)
     app.include_router(feedback.router)
     app.include_router(dashboard.router)
+    app.include_router(panel.router)
 
     @app.get("/api/health", tags=["System"])
     def health_check():

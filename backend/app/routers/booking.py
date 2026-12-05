@@ -36,6 +36,7 @@ from app.services.booking_service import (
 )
 from app.services.calendar_service import build_interview_ics
 from app.services.dashboard_service import serialize_interview
+from app.services.panel_service import compute_common_slots
 from app.utils.timezone import format_ist_iso, utc_now, utc_to_ist
 
 router = APIRouter(prefix="/api", tags=["Self-Service Booking"])
@@ -87,6 +88,36 @@ def _load_token_context(db: Session, token_str: str) -> BookingToken:
 
 def _get_available_slots_for_token(db: Session, bt: BookingToken) -> list[PublicSlotOut]:
     now = utc_now()
+    panel_ids = list(dict.fromkeys([bt.interviewer_id, *(bt.panel_interviewer_ids or [])]))
+
+    # Multi-interviewer panel: strictly intersect availability of ALL panel interviewers
+    if len(panel_ids) > 1:
+        common = compute_common_slots(
+            db=db,
+            interviewer_ids=panel_ids,
+            duration_minutes=bt.duration_minutes,
+            days_ahead=14,
+            exclude_interview_id=bt.interview_id,
+            exclude_start_utc=bt.interview.scheduled_start_utc if bt.interview else None,
+        )
+        return [
+            PublicSlotOut(
+                slot_id=c.slot_id,
+                interviewer_id=bt.interviewer_id,
+                interviewer_name=", ".join(c.interviewer_names),
+                start_at_utc=c.start_at_utc,
+                end_at_utc=c.end_at_utc,
+                start_at_ist=c.start_at_ist,
+                end_at_ist=c.end_at_ist,
+                date_ist=c.date_ist,
+                time_range_ist=c.time_range_ist,
+                duration_minutes=c.duration_minutes,
+                is_panel_common=True,
+                panel_interviewer_names=c.interviewer_names,
+            )
+            for c in common
+        ]
+
     slots = (
         db.execute(
             select(InterviewSlot)
@@ -104,13 +135,9 @@ def _get_available_slots_for_token(db: Session, bt: BookingToken) -> list[Public
         .all()
     )
 
-    panel_ids = sorted({bt.interviewer_id, *(bt.panel_interviewer_ids or [])})
     result: list[PublicSlotOut] = []
     for s in slots:
-        # Filter out slots where any panel member is busy
-        if len(panel_ids) > 1 and _check_interviewer_overlap(
-            db, panel_ids, s.start_at_utc, s.end_at_utc
-        ):
+        if _check_interviewer_overlap(db, panel_ids, s.start_at_utc, s.end_at_utc):
             continue
         start_ist = utc_to_ist(s.start_at_utc)
         end_ist = utc_to_ist(s.end_at_utc)
@@ -200,9 +227,10 @@ def confirm_public_booking(
         db=db,
         token_str=token,
         slot_id=payload.slot_id,
+        start_at_utc=payload.start_at_utc,
         notes=payload.notes,
     )
-    return serialize_interview(interview)
+    return serialize_interview(interview, db=db)
 
 
 @router.post("/public/book/{token}/reschedule", response_model=InterviewOut)
@@ -221,11 +249,12 @@ def reschedule_via_token(
         db=db,
         interview_id=bt.interview_id,
         new_slot_id=payload.new_slot_id,
+        new_start_at_utc=payload.new_start_at_utc,
         changed_by_user_id=bt.candidate.user_id if bt.candidate else None,
         changed_by_role="candidate",
         reason=payload.reason,
     )
-    return serialize_interview(updated)
+    return serialize_interview(updated, db=db)
 
 
 @router.post("/public/book/{token}/cancel", response_model=InterviewOut)

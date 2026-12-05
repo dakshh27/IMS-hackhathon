@@ -110,9 +110,25 @@ class SlotOut(BaseModel):
     time_range_ist: str
     duration_minutes: int
     status: SlotStatus
+    block_reason: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
 
 class SlotGenerateRequest(BaseModel):
     days_ahead: int = Field(default=14, ge=1, le=60)
+
+
+class BlockSlotRequest(BaseModel):
+    slot_id: Optional[int] = None
+    start_at_utc: Optional[datetime] = None
+    end_at_utc: Optional[datetime] = None
+    reason: str = Field(default="Unavailable due to another meeting", max_length=255)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> "BlockSlotRequest":
+        if self.slot_id is None and (self.start_at_utc is None or self.end_at_utc is None):
+            raise ValueError("Provide either slot_id or both start_at_utc and end_at_utc")
+        if self.start_at_utc and self.end_at_utc and self.end_at_utc <= self.start_at_utc:
+            raise ValueError("end_at_utc must be strictly after start_at_utc")
+        return self

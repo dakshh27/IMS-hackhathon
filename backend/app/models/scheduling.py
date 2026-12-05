@@ -81,6 +81,7 @@ class InterviewSlot(Base):
         nullable=False,
         index=True,
     )
+    block_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -175,6 +176,7 @@ class InterviewParticipant(Base):
         UniqueConstraint(
             "interview_id", "interviewer_id", name="uq_participant_interview_interviewer"
         ),
+        UniqueConstraint("slot_id", "active_lock_key", name="uq_participant_active_slot"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -184,12 +186,17 @@ class InterviewParticipant(Base):
     interviewer_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("interviewers.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    slot_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("interview_slots.id", ondelete="SET NULL"), nullable=True
+    )
+    active_lock_key: Mapped[Optional[int]] = mapped_column(Integer, default=1, nullable=True)
     is_lead: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     rsvp_status: Mapped[str] = mapped_column(String(32), default="pending", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, nullable=False)
 
     interview: Mapped["Interview"] = relationship(back_populates="participants")
     interviewer: Mapped["Interviewer"] = relationship(back_populates="participations")
+    slot: Mapped[Optional["InterviewSlot"]] = relationship(foreign_keys=[slot_id])
 
 
 class BookingToken(Base):

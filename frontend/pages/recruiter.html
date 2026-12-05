@@ -18,6 +18,7 @@
       </div>
       <nav class="sidebar-nav">
         <button class="nav-item active" data-section="overview">Status Board &amp; Overview</button>
+        <button class="nav-item" data-section="panels">Panel Interviews (3-in-1)</button>
         <button class="nav-item" data-section="candidates">Candidates &amp; Booking Links</button>
         <button class="nav-item" data-section="interviews">All Interviews</button>
         <button class="nav-item" data-section="analytics">Workload &amp; Comparison</button>
@@ -337,6 +338,87 @@
             </div>
           </div>
         </section>
+
+        <!-- SECTION: Panel Interviews (3-in-1) -->
+        <section class="section-panel" id="section-panels">
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">3-Interviewer Panel Scheduler &amp; Live Conflict Recovery</h3>
+                <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Dynamically intersects free availability across all 3 interviewers, atomically reserves all 3 calendars, detects single-interviewer unavailability, and reschedules safely.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="panel-demo-setup-btn">Setup / Reset Demo (Rahul + 3 Panelists)</button>
+            </div>
+            <div id="panel-demo-banner" style="display:none;padding:12px;border-radius:8px;background:var(--surface-alt, #f8fafc);border:1px solid var(--border);margin-bottom:14px;font-size:13px;"></div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="panel-cand-id">Candidate</label>
+                <select id="panel-cand-id"></select>
+              </div>
+              <div class="form-group">
+                <label for="panel-duration">Panel Duration</label>
+                <select id="panel-duration">
+                  <option value="60" selected>60 minutes</option>
+                  <option value="45">45 minutes</option>
+                  <option value="30">30 minutes</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="panel-iv-1">Interviewer 1 (Technical)</label>
+                <select id="panel-iv-1"></select>
+              </div>
+              <div class="form-group">
+                <label for="panel-iv-2">Interviewer 2 (HR / People)</label>
+                <select id="panel-iv-2"></select>
+              </div>
+              <div class="form-group">
+                <label for="panel-iv-3">Interviewer 3 (Project Manager)</label>
+                <select id="panel-iv-3"></select>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" class="btn btn-secondary" id="check-panel-slots-btn">Check Common Availability</button>
+              <button type="button" class="btn btn-primary" id="create-panel-invite-btn">Generate Candidate Panel Link (/book)</button>
+            </div>
+
+            <div id="panel-invite-result" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:#eef2ff;border:1px solid #c7d2fe;font-size:13px;"></div>
+            <div id="panel-common-slots-wrap" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Three Interviewer Calendars (Live Side-by-Side View)</h3>
+                <p style="font-size:12px;color:var(--text-muted);margin-top:4px;">Shows live slot states across all 3 selected interviewers: <strong>Available</strong>, <strong>Booked</strong> (reserved together), and <strong>Blocked</strong> (unavailable).</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="refresh-three-cal-btn">Refresh 3 Calendars</button>
+            </div>
+            <div id="panel-three-calendars-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Panel Interviews &amp; Interviewer Calendar Health</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="refresh-panels-btn">Refresh Status</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID / Candidate</th>
+                    <th>3 Panel Interviewers &amp; Availability</th>
+                    <th>Scheduled Time (IST)</th>
+                    <th>Panel Health &amp; Conflicts</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="panel-interviews-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -523,9 +605,35 @@
     </div>
   </div>
 
-  <script src="../js/api.js?v=4"></script>
-  <script src="../js/auth.js?v=4"></script>
-  <script src="../js/charts.js?v=4"></script>
-  <script src="../js/recruiter.js?v=4"></script>
+  <!-- Panel Reschedule Modal -->
+  <div class="modal-backdrop" id="panel-reschedule-modal">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="pr-modal-title">Reschedule Panel Interview</h3>
+        <button class="modal-close" onclick="closeModal('panel-reschedule-modal')">&times;</button>
+      </div>
+      <div id="pr-conflict-summary" style="margin-bottom:14px;"></div>
+      <form id="panel-reschedule-form">
+        <input type="hidden" id="pr-interview-id" />
+        <div class="form-group">
+          <label for="pr-slot">New Common Available Slots Across All Panelists (IST)</label>
+          <select id="pr-slot" required></select>
+        </div>
+        <div class="form-group">
+          <label for="pr-reason">Reschedule Reason</label>
+          <input id="pr-reason" type="text" placeholder="Interviewer became unavailable at original slot" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('panel-reschedule-modal')">Close</button>
+          <button type="submit" class="btn btn-primary" id="pr-submit-btn">Reschedule Panel &amp; Update All 4 Invites</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js?v=7"></script>
+  <script src="../js/auth.js?v=7"></script>
+  <script src="../js/charts.js?v=7"></script>
+  <script src="../js/recruiter.js?v=7"></script>
 </body>
 </html>

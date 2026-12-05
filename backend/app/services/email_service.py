@@ -290,11 +290,20 @@ def send_booking_notifications(db: Session, interview: Interview) -> list[Notifi
 def send_reschedule_notifications(
     db: Session, interview: Interview, old_start_ist: str
 ) -> list[Notification]:
-    """Send updated calendar invite and reschedule notification."""
+    """Send updated calendar invite and reschedule notification to candidate and all interviewers."""
     ics_bytes = build_interview_ics(interview, method="REQUEST")
     new_start_ist = format_ist_human(interview.scheduled_start_utc)
     role_title = interview.job_role.title if interview.job_role else "Role"
     candidate_name = interview.candidate.full_name if interview.candidate else "Candidate"
+    interviewer_names = ", ".join(
+        p.interviewer.user.full_name
+        for p in (interview.participants or [])
+        if p.interviewer and p.interviewer.user
+    ) or (
+        interview.primary_interviewer.user.full_name
+        if interview.primary_interviewer and interview.primary_interviewer.user
+        else "Interviewer"
+    )
 
     sent: list[Notification] = []
     for name, email, role in _get_interview_recipients(interview):
@@ -302,6 +311,9 @@ def send_reschedule_notifications(
         text_body = (
             f"Hi {name},\n\n"
             f"Your interview has been rescheduled.\n\n"
+            f"Candidate: {candidate_name}\n"
+            f"Role: {role_title}\n"
+            f"Interviewer(s): {interviewer_names}\n"
             f"Previous Time: {old_start_ist}\n"
             f"New Time: {new_start_ist}\n"
             f"Duration: {interview.duration_minutes} minutes\n"
@@ -314,8 +326,10 @@ def send_reschedule_notifications(
             <h2 style="color:#d97706;margin-top:0;">Interview Rescheduled</h2>
             <p>Hi <strong>{name}</strong>,</p>
             <p>The interview for <strong>{candidate_name}</strong> ({role_title}) has been moved to a new slot.</p>
-            <p><strong>Previous:</strong> {old_start_ist}<br/>
+            <p><strong>Interviewer(s):</strong> {interviewer_names}<br/>
+               <strong>Previous:</strong> {old_start_ist}<br/>
                <strong>New Time:</strong> {new_start_ist}<br/>
+               <strong>Duration:</strong> {interview.duration_minutes} minutes<br/>
                <strong>Meeting Link:</strong> <a href="{interview.meeting_link}">{interview.meeting_link}</a></p>
             <p style="color:#475569;font-size:13px;">Updated <code>.ics</code> invite attached (Sequence {interview.ics_sequence}).</p>
           </div>
